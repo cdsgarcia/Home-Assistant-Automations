@@ -7,7 +7,7 @@
   conditions:
   - condition: numeric_state
     entity_id: sensor.battery_soc_mean
-    above: 75
+    above: 65
   - condition: not
     conditions:
     - condition: device

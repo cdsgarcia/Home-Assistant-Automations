@@ -133,7 +133,7 @@ When the refresh interval entity changes, waits 10 seconds then selects the last
 ### 🌙 A/C Night Sequences
 
 #### [`A/C Night ON Sequence - 8PM`](automations/ac_night_on_sequence_8pm.yaml)
-At **20:00**, if battery SOC > 75% and A/C is not already in cool mode:
+At **20:00**, if battery SOC > 65% and A/C is not already in cool mode:
 1. Sets HVAC to `fan_only`
 2. Waits 2 minutes
 3. Sets HVAC to `cool`
@@ -153,7 +153,7 @@ At **4 hours before sunrise**, if the A/C is not off, increases the current targ
 ---
 
 #### [`A/C Night OFF Sequence - Sunrise`](automations/ac_night_off_sequence_sunrise.yaml)
-**1 hour after sunrise on weekdays (Mon–Fri)**, if the A/C is still running (on weekends it keeps running):
+**At sunrise on weekdays (Mon–Fri)**, if the A/C is still running (on weekends it keeps running):
 
 Sequence: set temp to 30°C → 10 s delay → `fan_only` → 15 min delay → `off`
 
