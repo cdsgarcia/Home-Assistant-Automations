@@ -8,7 +8,7 @@ A collection of Home Assistant automations for a solar-powered home, focused on 
 
 ## Overview
 
-These automations manage three main areas:
+These automations manage two main areas:
 
 | Area | Description |
 |------|-------------|

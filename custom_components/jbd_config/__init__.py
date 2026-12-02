@@ -1,6 +1,6 @@
 """JBD BMS Config: view and change JBD (Gentai) BMS EEPROM settings from Home Assistant.
 
-Each pack is a config entry whose entities (number + button) join the pack's BMS_BLE device.
+Each pack is a config entry whose entities (number, select + button) join the pack's BMS_BLE device.
 The BMS accepts one BLE connection, so every read/write briefly unloads the BMS_BLE entry.
 """
 from __future__ import annotations

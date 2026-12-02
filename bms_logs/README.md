@@ -84,7 +84,7 @@ Original values were read from all three packs over BLE before any change. To re
 
 ## Current Gain Table — live read 2026-11-30 18:00 (+08)
 
-Read-only `jbd_config.esup_read` of the live ES-UP gain blocks via HA, using each pack's pinned address (M1=1, S1=2, S2=3), confirmed the final values below. All four latest writes were also verified in fresh ES-UP sessions.
+Read-only `jbd_config.esup_read` of the live ES-UP gain blocks via HA, using each pack's pinned address (M1=1, S1=2, S2=3), confirmed the final values below. All four latest writes were also verified in fresh ES-UP sessions. The live gain entities were re-checked on 2026-12-02 and still match this table.
 
 | Pack | Original charge / discharge | Gain changes, date/time (+08) | Live charge / discharge |
 |---|---:|---|---:|

@@ -37,7 +37,7 @@ esup_read:
         object:
     blocks:
       name: Blocks
-      description: user_params (0x1C00), capacity (0x2000), factory_mirror (0x3900). Default all.
+      description: user_params (0x1C00), capacity (0x2000), factory_mirror (0x3900), gain_block (0x3800). Default all.
       example: '["user_params"]'
       selector:
         object:
