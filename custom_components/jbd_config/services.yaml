@@ -31,7 +31,7 @@ esup_read:
           multiple: true
     addresses:
       name: Addresses
-      description: ES-UP addresses to try (default: the pack's pinned esup_address). Another address reads another pack on the RS485 bus.
+      description: ES-UP addresses to try. By default, the pack's pinned esup_address is used; another address reads another pack on the RS485 bus.
       example: "[1]"
       selector:
         object:

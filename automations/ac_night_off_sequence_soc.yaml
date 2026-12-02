@@ -40,9 +40,9 @@
   - condition: not
     conditions:
     - condition: device
-      device_id: f0ac383606adb08783dd4317b30b7514
+      device_id: 86813f2a0ad14e8742063128f117fc0f
       domain: climate
-      entity_id: 6b825ba36b730908c201d9cba94b685a
+      entity_id: e255d6f2eae90c4e4e263af810fd44ee
       type: is_hvac_mode
       hvac_mode: 'off'
   actions:
@@ -51,15 +51,15 @@
     data:
       temperature: 30
     target:
-      device_id: f0ac383606adb08783dd4317b30b7514
+      device_id: 86813f2a0ad14e8742063128f117fc0f
   - delay:
       hours: 0
       minutes: 0
       seconds: 10
       milliseconds: 0
-  - device_id: f0ac383606adb08783dd4317b30b7514
+  - device_id: 86813f2a0ad14e8742063128f117fc0f
     domain: climate
-    entity_id: 6b825ba36b730908c201d9cba94b685a
+    entity_id: e255d6f2eae90c4e4e263af810fd44ee
     type: set_hvac_mode
     hvac_mode: fan_only
   - delay:
@@ -67,9 +67,9 @@
       minutes: 15
       seconds: 0
       milliseconds: 0
-  - device_id: f0ac383606adb08783dd4317b30b7514
+  - device_id: 86813f2a0ad14e8742063128f117fc0f
     domain: climate
-    entity_id: 6b825ba36b730908c201d9cba94b685a
+    entity_id: e255d6f2eae90c4e4e263af810fd44ee
     type: set_hvac_mode
     hvac_mode: 'off'
   mode: single
