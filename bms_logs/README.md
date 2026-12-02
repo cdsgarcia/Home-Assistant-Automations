@@ -18,7 +18,7 @@ python bms_logs\bms_log_summary.py "<path>\bms_ble_2026-11-08.log.gz" `
 - `full_charge_report.xlsx` lists every day on which a pack reached 100% SOC, newest first. It has a Summary sheet (date, charge setting, flags such as OVP trips, and notes) plus one sheet per pack (CST, M1, S1, S2) showing: max Δ while the top cell is ≥ 3.40 V, balancing minutes, charge current at the peak, highest and 2nd-highest cell (number and V), the gap between them, the lowest cell at the same moment, and the peak time. OVP trips are highlighted. It is rebuilt automatically every time a log is processed (`full_charge_report.py`), so a new day always lands on top; column widths set in Excel are kept (matched by header). Close the file in Excel before processing a log, otherwise the save fails. Blank Bal min = balancing not tracked yet (before 2026-11-07).
 - The top-cells table includes the gap (mV) between the 1st and 2nd highest / lowest cell at peak Δ. A large highest-cell gap means a single runaway cell.
 - The **top-of-charge** table records, for the first time each pack's highest cell reaches 3.40 / 3.45 / 3.50 / 3.55 / 3.58 / 3.60 / 3.62 / 3.65 V, the charge current, the cell, the gap to the 2nd-highest cell and the pack Δ, plus the minutes and mean/max current from 3.40 V to the peak. Charge current lifts the highest cell (I × R), so only compare gaps between captures at similar current. `--rebuild` backfills this from `samples_<date>.csv` for older captures.
-- `samples_<date>.csv` holds every parsed sample, one file per day: time, pack, pack V, current, SOC, remaining Ah, power, cycles, problem code, balance mask, all 16 cells, every temperature sensor (`temps`, `;`-separated; CST's 4 cell sensors, Gentai's 6) and BLE errors as rows with `event=ble_error`. With this file the raw logs can be deleted and the data re-analysed later. Re-running a log merges into the file without duplicates. Files before 2026-11-09 lack `remaining_ah`, `power`, `temps` and `event`.
+- `samples_<date>.csv` holds parsed samples with all 16 cell voltages, one file per day: time, pack, pack V, current, SOC, remaining Ah, power, cycles, problem code, balance mask, all 16 cells, every temperature sensor (`temps`, `;`-separated; CST's 4 cell sensors, Gentai's 6) and BLE errors as rows with `event=ble_error`. Samples without all 16 cell voltages are skipped. The CSV preserves fields for reanalysing saved samples, but is not a complete raw-log replacement. Re-running a log merges into the file without duplicates. Files before 2026-11-09 lack `remaining_ah`, `power`, `temps` and `event`.
 - The **balancing** table shows, per pack, the minutes with any balance bit set (split into charge > +0.2 A / rest / discharge < −0.2 A), the min/mean/max pack current while balancing, and the minutes per cell. Below it, every balancing start/stop is listed with pack V, current, highest cell and Δ. Gentai cells in this section use the mirrored bit order (bit0 = cell 16). The 2026-11-07 captures show the highest cells balancing under that order (patman15/aiobmsble#328).
 - CST balance cells come from aiobmsble's `balancer` field (0.33.0+ reads `0x0A03` natively: bytes 6–7, little-endian, bit0 = cell 1). Older captures used the patched `0A03 payload` debug lines. Gentai balance bits come from aiobmsble's `balancer` field, and their bit order is **unverified** (it may be mirrored).
 
@@ -56,7 +56,7 @@ Notes:
 
 ## Settings changes (Gentai ES-UP, via `jbd_config`)
 
-Original values were read from all three packs over BLE before any change. To revert, set them back with `jbd_config.esup_set` or the HA entities.
+Original values were read from all three packs over BLE before any change. To revert, use `jbd_config.esup_set` for full-charge settings and balance mode, `jbd_config.esup_set_gain` for current gains, or the corresponding HA entities.
 
 | Date | Pack(s) | Setting | Original | New | Result |
 |---|---|---|---|---|---|
@@ -72,15 +72,26 @@ Original values were read from all three packs over BLE before any change. To re
 | 2026-11-26 08:16 | S2 only | Discharge current gain (`0x3800`+4, written at `0x3802` in DV/DP mode, verified) | 10710 | 10320 | S2 SOC drift: full-charge corrections 11-10 to 11-17 were 5.7% of discharged Ah vs M1 2.6%, S1 1.6%; S2 read ~4% more than M1/S1 when discharging but matched them when charging. Charge gain 10714 unchanged (M1 10585/10567, S1 10593/10563). Likely a zero offset (~0.1 A), so heavy discharge may now read 2–3% low. Revert: write 10710. Check the next full-charge correction (expect ≤ M1's) |
 | 2026-11-26 08:30 | S2 only | Charge current gain (`0x3800`+0, written at `0x3800` in DV/DP mode, verified) | 10714 | 10320 | User request to match the other packs, whose charge and discharge gains are nearly equal. Expect S2 to now read ~3.7% low on charge, so watch for the drift to come back in the other direction (SOC under-reads charge and hits 100% late, giving a positive full-charge correction). Revert: write 10714 |
 | 2026-11-26 08:48 | S2 only | Charge gain 10320 → **10714** (restored) and discharge gain 10320 → **10250**, written via pinned address 3 and verified | 10320 / 10320 | 10714 / 10250 | Full analysis of BMS counters 11-09 to 11-25 (about 590 Ah charge and 640 Ah discharge per pack, split by current direction). S2 vs the M1/S1 mean: charge ×1.001 (per-period range 0.988–1.018), discharge ×1.045 (range 1.034–1.051). The discharge excess is about +0.1 A whatever the current (an offset); 10710 ÷ 1.045 ≈ 10250. Live check: after charge 10320, S2 read ×0.984 of M1/S1 on charge (under-read), so it was restored. The inverter current (1 A steps, +1.3 to +1.8 A offset) can't resolve S2 on its own. Check: S2 discharge Ah ≈ M1/S1 and its next full-charge correction ≈ M1/S1's. Original values: 10714 / 10710 |
+| 2026-11-27 08:24 | M1 only | Discharge current gain (`0x3800`+4, written at `0x3802` in DV/DP mode, pinned address 1 and freshly verified) | 10567 | 10410 | Provisional S1-relative calculation from 3,367 shared 5-minute discharge bins (Nov 5–27): M1 logged 1.48% more discharge than S1. Assumes equal actual current and S1 as reference. The period-based estimate varied (~10350–10440); monitor the next full-charge correction before further gain changes. |
+| 2026-11-30 17:22:17 | M1 only | Charge current gain (`0x3800`+0, pinned address 1) | 10585 | 10700 | S1-relative recalibration. The HA service request timed out, but a fresh direct ES-UP read and the HA entity confirmed 10700. |
+| 2026-11-30 17:24:38 | M1 only | Discharge current gain (`0x3800`+4, pinned address 1) | 10410 | 10346 | S1-relative post-reset Ah estimate; write verified. |
+| 2026-11-30 17:25:28 | S2 only | Charge current gain (`0x3800`+0, pinned address 3) | 10714 | 10730 | S1-relative post-reset estimate; write verified. |
+| 2026-11-30 17:25:50 | S2 only | Discharge current gain (`0x3800`+4, pinned address 3) | 10250 | 10200 | S1-relative whole-period estimate, rounded from ~9950 due to load-band spread; write verified. |
+| 2026-11-30 17:58 | M1 only | Charge current gain (`0x3800`+0, pinned address 1) | 10700 | 10699 | Set to the full-reset Ah-counter estimate; fresh ES-UP read verified. |
+| 2026-11-30 17:59 | M1 only | Discharge current gain (`0x3800`+4, pinned address 1) | 10346 | 10348 | Set to the full-reset Ah-counter estimate; fresh ES-UP read verified. |
+| 2026-11-30 17:59 | S2 only | Charge current gain (`0x3800`+0, pinned address 3) | 10730 | 10731 | Set to the full-reset Ah-counter estimate; fresh ES-UP read verified. |
+| 2026-11-30 17:59 | S2 only | Discharge current gain (`0x3800`+4, pinned address 3) | 10200 | 9926 | Set to the full-reset Ah-counter estimate; fresh ES-UP read verified. This is about 2.7% below the earlier >2 A estimate (~10200); monitor before further changes. |
 
-## Current Gentai Current Gains — 2026-11-26
+## Current Gain Table — live read 2026-11-30 18:00 (+08)
 
-Read from the live HA gain entities at 09:00 (entity refresh times 08:45–08:50). Original values are the recorded pre-calibration gains.
+Read-only `jbd_config.esup_read` of the live ES-UP gain blocks via HA, using each pack's pinned address (M1=1, S1=2, S2=3), confirmed the final values below. All four latest writes were also verified in fresh ES-UP sessions.
 
-| Pack | Original charge | Current charge | Original discharge | Current discharge |
-|---|---:|---:|---:|---:|
-| M1 | 10585 | 10585 | 10567 | 10567 |
-| S1 | 10593 | 10593 | 10563 | 10563 |
-| S2 | 10714 | 10714 | 10710 | 10250 |
+| Pack | Original charge / discharge | Gain changes, date/time (+08) | Live charge / discharge |
+|---|---:|---|---:|
+| M1 | 10585 / 10567 | 2026-11-27 08:24 — discharge 10567 → 10410<br>2026-11-30 17:22 — charge 10585 → 10700<br>2026-11-30 17:24 — discharge 10410 → 10346<br>2026-11-30 17:58 — charge 10700 → 10699<br>2026-11-30 17:59 — discharge 10346 → 10348 | 10699 / 10348 |
+| S1 | 10593 / 10563 | No gain changes | 10593 / 10563 |
+| S2 | 10714 / 10710 | 2026-11-26 08:16 — discharge 10710 → 10320 (trial)<br>2026-11-26 08:30 — charge 10714 → 10320 (trial)<br>2026-11-26 08:48 — charge restored to 10714; discharge set to 10250<br>2026-11-30 17:25 — charge 10714 → 10730<br>2026-11-30 17:25 — discharge 10250 → 10200<br>2026-11-30 17:59 — charge 10730 → 10731<br>2026-11-30 17:59 — discharge 10200 → 9926 | 10731 / 9926 |
+
+The 2026-11-30 gain changes use data from the 2026-11-27 full-charge reset through 17:20 (+08), before the writes, and assume S1 is accurate with equal actual current sharing. The reset-period Ah-counter estimates were approximately M1 10700/10350 and S2 10730/9930 (charge/discharge). S2's 9926 discharge setting follows the full-period estimate and is about 2.7% below the earlier paired-bin estimate above 2 A (~10200); the disagreement remains a reason to monitor the next full-charge cycle before making another adjustment.
 
 Unchanged on all three packs: balance start 3400 mV, balance delta 8 mV, Cell Full 3600 mV, sleep 3000/2880 mV, RS485 protocol 6, CAN 0. Inverter: charge 56.4 V (since 2026-11-17 ~16:25), stop charge 2 A, recharge 53.6 V. Balance mode: M1, S1 and S2 static.
