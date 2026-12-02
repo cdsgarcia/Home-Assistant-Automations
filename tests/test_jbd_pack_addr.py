@@ -64,3 +64,10 @@ def test_unpinned_pack_writes_need_one_explicit_address():
     with pytest.raises(Err):
         p._esup_addrs((1, 2), write=True)
     assert p._esup_addrs((3,), write=True) == (3,)
+
+
+def test_only_the_pinned_address_counts_as_own():
+    pinned = JbdPack(None, "M1", "AA:C2:37:01:B9:02", "123456", esup_address=1)
+    assert pinned._is_own_addr(1) and not pinned._is_own_addr(2) and not pinned._is_own_addr(None)
+    unpinned = JbdPack(None, "M1", "AA:C2:37:01:B9:02", "123456")
+    assert not unpinned._is_own_addr(1)

@@ -84,6 +84,9 @@ class JbdPack:
         default = (1, 2, 3, 4, 0)
         return default if self.esup_addr is None else (self.esup_addr, *(a for a in default if a != self.esup_addr))
 
+    def _is_own_addr(self, addr: int | None) -> bool:
+        return self.esup_address is not None and addr == self.esup_address
+
     def _bms_ble_entry(self):
         for entry in self.hass.config_entries.async_entries(BMS_BLE_DOMAIN):
             addr = entry.data.get("address") or entry.unique_id or ""
@@ -213,18 +216,40 @@ class JbdPack:
                 break
             if out["addr"] is None or not writes:
                 return out
-            acks: dict = {"enter": await s.esup_write(out["addr"], ESUP_MODE_REG, ESUP_MODE_DVDP)}
+            acks: dict = {}
             try:
+                acks["enter"] = await s.esup_write(out["addr"], ESUP_MODE_REG, ESUP_MODE_DVDP)
                 await asyncio.sleep(0.4)
                 for off, value in writes.items():
                     acks[f"+{off}"] = await s.esup_write(out["addr"], gain_write_addr(off), value)
                     await asyncio.sleep(0.4)
             finally:
-                acks["exit"] = await s.esup_write(out["addr"], ESUP_MODE_REG, ESUP_MODE_NORMAL)
+                # Always try to leave DV/DP mode; a failure here must not hide the original error.
+                try:
+                    acks["exit"] = await s.esup_write(out["addr"], ESUP_MODE_REG, ESUP_MODE_NORMAL)
+                except (BleakError, TimeoutError, OSError) as err:
+                    _LOGGER.error("%s: failed to exit DV/DP mode: %s", self.name, err)
             out["acks"] = acks
             return out
         finally:
             await client.disconnect()
+
+    async def _gain_exit(self, addr: int) -> None:
+        """Best-effort DV/DP exit in a fresh session after an interrupted gain write."""
+        try:
+            client = await self._connect()
+            try:
+                async def write(data: bytes) -> None:
+                    await client.write_gatt_char(UUID_WRITE, data, response=False)
+
+                s = JbdSession(write, self.address)
+                await client.start_notify(UUID_NOTIFY, s.on_notify)
+                await s.authenticate(self.password)
+                await s.esup_write(addr, ESUP_MODE_REG, ESUP_MODE_NORMAL)
+            finally:
+                await client.disconnect()
+        except (BleakError, TimeoutError, OSError, PermissionError, HomeAssistantError) as err:
+            _LOGGER.error("%s: could not confirm DV/DP mode exit after a failed write: %s", self.name, err)
 
     async def esup_set_gain(self, addrs: tuple[int, ...] | None, which: str, value: int) -> dict:
         """Write one current gain (charge/discharge), verify in a fresh session, restore anything else."""
@@ -244,7 +269,11 @@ class JbdPack:
                 self._update({f"{w}_gain": old[o // 2] for w, o in GAIN_OFFSETS.items()})
                 return result
             _LOGGER.warning("%s: gain block backup %s", self.name, before["data"].hex())
-            w = await self._gain_session((addr,), {off: value})
+            try:
+                w = await self._gain_session((addr,), {off: value})
+            except Exception:
+                await self._gain_exit(addr)
+                raise
             result["acks"] = w.get("acks")
             await asyncio.sleep(2)
             new = gain_words((await self._gain_session((addr,)))["data"])
@@ -272,8 +301,9 @@ class JbdPack:
             out = await self._esup_session(self._esup_addrs(addrs), blocks)
         if out.get("addr") is not None and self.esup_address is None:
             self.esup_addr = out["addr"]
-        # A diagnostic read of another address must not show up as this pack's values.
-        own = self.esup_address is None or out.get("addr") == self.esup_address
+        # Only the pinned address is known to be this pack: an unpinned scan or a diagnostic read of
+        # another address can answer for a different pack and must not show up as this pack's values.
+        own = self._is_own_addr(out.get("addr"))
         if own and isinstance(out.get("user_params"), dict):
             self._update(out["user_params"])
         if own and isinstance(out.get("gain_block"), dict):
