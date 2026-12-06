@@ -81,17 +81,22 @@ Original values were read from all three packs over BLE before any change. To re
 | 2026-11-30 17:59 | M1 only | Discharge current gain (`0x3800`+4, pinned address 1) | 10346 | 10348 | Set to the full-reset Ah-counter estimate; fresh ES-UP read verified. |
 | 2026-11-30 17:59 | S2 only | Charge current gain (`0x3800`+0, pinned address 3) | 10730 | 10731 | Set to the full-reset Ah-counter estimate; fresh ES-UP read verified. |
 | 2026-11-30 17:59 | S2 only | Discharge current gain (`0x3800`+4, pinned address 3) | 10200 | 9926 | Set to the full-reset Ah-counter estimate; fresh ES-UP read verified. This is about 2.7% below the earlier >2 A estimate (~10200); monitor before further changes. |
+| 2026-12-06 ~13:45 | M1 only | Charge current gain (`0x3800`+0, pinned address 1) | 10699 | 10772 | Based on two full-to-full cycles (2026-11-27 to 12-05 and 12-05 to 12-06), converted to the gains in force, using S1 as reference (about 275 Ah charge and 268 Ah discharge per pack): M1 charge read 0.7% below S1 and was consistent across the periods (10766–10792). Write verified. |
+| 2026-12-06 ~13:45 | M1 only | Discharge current gain (`0x3800`+4, pinned address 1) | 10348 | 10294 | Same data: M1 discharge read 0.5% above S1, with the periods ranging 10247–10377. Write verified. |
+| 2026-12-06 ~13:45 | S2 only | Charge current gain (`0x3800`+0, pinned address 3) | 10731 | 10939 | Same data: S2 charge read 1.9% below S1 in every period (implied 10893–11111). S2 discharge left at 9926 (already within 0.1% of S1 overall). Write verified; check the next full-cycle nets and reset corrections. |
 
-## Current Gain Table — live read 2026-11-30 18:00 (+08)
+## Current Gain Table — live read 2026-12-06 13:46 (+08)
 
-Read-only `jbd_config.esup_read` of the live ES-UP gain blocks via HA, using each pack's pinned address (M1=1, S1=2, S2=3), confirmed the final values below. All four latest writes were also verified in fresh ES-UP sessions. The live gain entities were re-checked on 2026-12-02 and still match this table.
+Read-only `jbd_config.esup_read` of the live ES-UP gain blocks via HA, using each pack's pinned address (M1=1, S1=2, S2=3), confirmed the final values below. All the latest writes were also verified in fresh ES-UP sessions, and the live gain entities were read back on 2026-12-06 after the last writes.
 
 | Pack | Original charge / discharge | Gain changes, date/time (+08) | Live charge / discharge |
 |---|---:|---|---:|
-| M1 | 10585 / 10567 | 2026-11-27 08:24 — discharge 10567 → 10410<br>2026-11-30 17:22 — charge 10585 → 10700<br>2026-11-30 17:24 — discharge 10410 → 10346<br>2026-11-30 17:58 — charge 10700 → 10699<br>2026-11-30 17:59 — discharge 10346 → 10348 | 10699 / 10348 |
+| M1 | 10585 / 10567 | 2026-11-27 08:24 — discharge 10567 → 10410<br>2026-11-30 17:22 — charge 10585 → 10700<br>2026-11-30 17:24 — discharge 10410 → 10346<br>2026-11-30 17:58 — charge 10700 → 10699<br>2026-11-30 17:59 — discharge 10346 → 10348<br>2026-12-06 ~13:45 — charge 10699 → 10772<br>2026-12-06 ~13:45 — discharge 10348 → 10294 | 10772 / 10294 |
 | S1 | 10593 / 10563 | No gain changes | 10593 / 10563 |
-| S2 | 10714 / 10710 | 2026-11-26 08:16 — discharge 10710 → 10320 (trial)<br>2026-11-26 08:30 — charge 10714 → 10320 (trial)<br>2026-11-26 08:48 — charge restored to 10714; discharge set to 10250<br>2026-11-30 17:25 — charge 10714 → 10730<br>2026-11-30 17:25 — discharge 10250 → 10200<br>2026-11-30 17:59 — charge 10730 → 10731<br>2026-11-30 17:59 — discharge 10200 → 9926 | 10731 / 9926 |
+| S2 | 10714 / 10710 | 2026-11-26 08:16 — discharge 10710 → 10320 (trial)<br>2026-11-26 08:30 — charge 10714 → 10320 (trial)<br>2026-11-26 08:48 — charge restored to 10714; discharge set to 10250<br>2026-11-30 17:25 — charge 10714 → 10730<br>2026-11-30 17:25 — discharge 10250 → 10200<br>2026-11-30 17:59 — charge 10730 → 10731<br>2026-11-30 17:59 — discharge 10200 → 9926<br>2026-12-06 ~13:45 — charge 10731 → 10939 | 10939 / 9926 |
 
 The 2026-11-30 gain changes use data from the 2026-11-27 full-charge reset through 17:20 (+08), before the writes, and assume S1 is accurate with equal actual current sharing. The reset-period Ah-counter estimates were approximately M1 10700/10350 and S2 10730/9930 (charge/discharge). S2's 9926 discharge setting follows the full-period estimate and is about 2.7% below the earlier paired-bin estimate above 2 A (~10200); the disagreement remains a reason to monitor the next full-charge cycle before making another adjustment.
+
+The 2026-12-06 changes (M1 charge and discharge, S2 charge) use S1-referenced totals from the 2026-11-27 to 12-05 and 12-05 to 12-06 full-to-full cycles. S1 is not independently verified, so check the next cycle's reset corrections and net Ah before any further change. The 2026-12-02 to 12-05 captures in `HISTORY.md` used the previous gains (M1 10699/10348, S2 10731/9926).
 
 Unchanged on all three packs: balance start 3400 mV, balance delta 8 mV, Cell Full 3600 mV, sleep 3000/2880 mV, RS485 protocol 6, CAN 0. Inverter: charge 56.4 V (since 2026-11-17 ~16:25), stop charge 2 A, recharge 53.6 V. Balance mode: M1, S1 and S2 static.
