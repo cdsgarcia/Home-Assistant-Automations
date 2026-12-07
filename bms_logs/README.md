@@ -52,7 +52,7 @@ Notes:
 - CST (Pace) bleeds cells 1–14 together, leaving only #15/#16; ~3 mV improvement per 1.5 h at rest. Balancer too weak to show as a voltage drop on 324Ah.
 - Gentai balancing was charge-only at baseline (FW 0x0A ignores register 0x2D; balance mode lives in ES-UP `0x1C7C`, see Settings changes); start 3.400V, delta 8mV.
 
-**Better** = smaller Δ at the same top-cell voltage, lower S2 #15 peak, CST #15/#16 closer to mean. **Worse** = rising Δ, new runner cells, or S2 #15 tripping at the current charge voltage (56.4V since 2026-11-17).
+**Better** = smaller Δ at the same top-cell voltage, lower S2 #15 peak, CST #15/#16 closer to mean. **Worse** = rising Δ, new runner cells, or S2 #15 tripping at the current charge voltage (56.4V from 2026-11-17 to 2026-12-06; 57.6V since 2026-12-07).
 
 ## Settings changes (Gentai ES-UP, via `jbd_config`)
 
@@ -84,6 +84,7 @@ Original values were read from all three packs over BLE before any change. To re
 | 2026-12-06 ~13:45 | M1 only | Charge current gain (`0x3800`+0, pinned address 1) | 10699 | 10772 | Based on two full-to-full cycles (2026-11-27 to 12-05 and 12-05 to 12-06), converted to the gains in force, using S1 as reference (about 275 Ah charge and 268 Ah discharge per pack): M1 charge read 0.7% below S1 and was consistent across the periods (10766–10792). Write verified. |
 | 2026-12-06 ~13:45 | M1 only | Discharge current gain (`0x3800`+4, pinned address 1) | 10348 | 10294 | Same data: M1 discharge read 0.5% above S1, with the periods ranging 10247–10377. Write verified. |
 | 2026-12-06 ~13:45 | S2 only | Charge current gain (`0x3800`+0, pinned address 3) | 10731 | 10939 | Same data: S2 charge read 1.9% below S1 in every period (implied 10893–11111). S2 discharge left at 9926 (already within 0.1% of S1 overall). Write verified; check the next full-cycle nets and reset corrections. |
+| 2026-12-07 | Inverter | Max charge voltage | 56.4 V | 57.6 V | Set by the user; no BMS change. 57.6 V was tried on 2026-11-17 and reverted after about 25 minutes because all peaks reached ~3.63 V (CST above its 3.60 V alarm). Compare the next full charges' peaks and Max Δ with the 11-17 and 56.4 V days, and check that no pack trips cell OVP (3.65 V). |
 
 ## Current Gain Table — live read 2026-12-06 13:46 (+08)
 
@@ -99,4 +100,4 @@ The 2026-11-30 gain changes use data from the 2026-11-27 full-charge reset throu
 
 The 2026-12-06 changes (M1 charge and discharge, S2 charge) use S1-referenced totals from the 2026-11-27 to 12-05 and 12-05 to 12-06 full-to-full cycles. S1 is not independently verified, so check the next cycle's reset corrections and net Ah before any further change. The 2026-12-02 to 12-05 captures in `HISTORY.md` used the previous gains (M1 10699/10348, S2 10731/9926).
 
-Unchanged on all three packs: balance start 3400 mV, balance delta 8 mV, Cell Full 3600 mV, sleep 3000/2880 mV, RS485 protocol 6, CAN 0. Inverter: charge 56.4 V (since 2026-11-17 ~16:25), stop charge 2 A, recharge 53.6 V. Balance mode: M1, S1 and S2 static.
+Unchanged on all three packs: balance start 3400 mV, balance delta 8 mV, Cell Full 3600 mV, sleep 3000/2880 mV, RS485 protocol 6, CAN 0. Inverter: charge 57.6 V (since 2026-12-07; 56.4 V from 2026-11-17 ~16:25), stop charge 2 A, recharge 53.6 V. Balance mode: M1, S1 and S2 static.

@@ -87,7 +87,7 @@ The downloaded live `automations.yaml` uses **above 65%** for `A/C Night ON Sequ
 
 ## 2026-12-07 — Raised SOC gates, added 15:00 Auto Turn Off check
 
-Synced from the live `automations.yaml`. The A/C stays on only when the battery is higher at each hour; the reason for the change is not recorded.
+Synced from the live `automations.yaml`. The A/C stays on only when the battery is higher at each hour; no specific reason, a routine threshold update.
 
 ### A/C 3F Power Meter - Auto Turn Off
 (turns off if SOC falls *below* threshold)
