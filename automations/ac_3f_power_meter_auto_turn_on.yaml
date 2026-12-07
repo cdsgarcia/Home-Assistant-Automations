@@ -17,21 +17,21 @@
       conditions:
       - condition: numeric_state
         entity_id: sensor.battery_soc_mean
-        above: 68
+        above: 74
       - condition: time
         before: '10:05:00'
     - condition: and
       conditions:
       - condition: numeric_state
         entity_id: sensor.battery_soc_mean
-        above: 76
+        above: 80
       - condition: time
         before: '11:05:00'
     - condition: and
       conditions:
       - condition: numeric_state
         entity_id: sensor.battery_soc_mean
-        above: 84
+        above: 86
       - condition: time
         before: '12:05:00'
     - condition: and

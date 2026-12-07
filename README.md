@@ -95,9 +95,9 @@ Turns the A/C power meter switch **on** at progressive time windows, gated by ba
 
 | Time | Min Battery SOC |
 |------|----------------|
-| 10:00 | > 68% |
-| 11:00 | > 76% |
-| 12:00 | > 84% |
+| 10:00 | > 74% |
+| 11:00 | > 80% |
+| 12:00 | > 86% |
 | 13:00 | > 92% |
 
 Only fires if the switch is currently off.
@@ -107,12 +107,13 @@ Turns the A/C power meter switch **off** at progressive time windows if the batt
 
 | Time | Max Battery SOC |
 |------|----------------|
-| 09:00 | < 52% |
-| 10:00 | < 60% |
-| 11:00 | < 68% |
-| 12:00 | < 76% |
-| 13:00 | < 84% |
+| 09:00 | < 62% |
+| 10:00 | < 68% |
+| 11:00 | < 74% |
+| 12:00 | < 80% |
+| 13:00 | < 86% |
 | 14:00 | < 92% |
+| 15:00 | < 98% |
 
 Only fires if the switch is currently on.
 

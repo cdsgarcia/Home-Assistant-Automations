@@ -84,3 +84,30 @@ Outcome: register `0x12` is firmware-locked at 3600mV on Gentai firmware 12.x (D
 ## Live configuration sync — 2026-11-26 snapshot
 
 The downloaded live `automations.yaml` uses **above 65%** for `A/C Night ON Sequence - 8PM`, whereas the 2026-11-02 history records a change to above 75%. The live value is reflected in the current automation files and README; the reason for the later difference is not recorded.
+
+## 2026-12-07 — Raised SOC gates, added 15:00 Auto Turn Off check
+
+Synced from the live `automations.yaml`. The A/C stays on only when the battery is higher at each hour; the reason for the change is not recorded.
+
+### A/C 3F Power Meter - Auto Turn Off
+(turns off if SOC falls *below* threshold)
+
+| Time | Old % | New % |
+|---|---|---|
+| 9:00 AM | 52% | 62% |
+| 10:00 AM | 60% | 68% |
+| 11:00 AM | 68% | 74% |
+| 12:00 PM | 76% | 80% |
+| 1:00 PM | 84% | 86% |
+| 2:00 PM | 92% | 92% (unchanged) |
+| 3:00 PM | — | 98% (new time trigger at 15:00) |
+
+### A/C 3F Power Meter - Auto Turn On
+(turns on if SOC rises *above* threshold)
+
+| Time | Old % | New % |
+|---|---|---|
+| 10:00 AM | 68% | 74% |
+| 11:00 AM | 76% | 80% |
+| 12:00 PM | 84% | 86% |
+| 1:00 PM | 92% | 92% (unchanged) |

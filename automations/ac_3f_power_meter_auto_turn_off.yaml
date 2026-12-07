@@ -14,6 +14,8 @@
     at: '13:00:00'
   - trigger: time
     at: '14:00:00'
+  - trigger: time
+    at: '15:00:00'
   conditions:
   - condition: or
     conditions:
@@ -21,35 +23,35 @@
       conditions:
       - condition: numeric_state
         entity_id: sensor.battery_soc_mean
-        below: 52
+        below: 62
       - condition: time
         after: 08:55:00
     - condition: and
       conditions:
       - condition: numeric_state
         entity_id: sensor.battery_soc_mean
-        below: 60
+        below: 68
       - condition: time
         after: '9:55:00'
     - condition: and
       conditions:
       - condition: numeric_state
         entity_id: sensor.battery_soc_mean
-        below: 68
+        below: 74
       - condition: time
         after: '10:55:00'
     - condition: and
       conditions:
       - condition: numeric_state
         entity_id: sensor.battery_soc_mean
-        below: 76
+        below: 80
       - condition: time
         after: '11:55:00'
     - condition: and
       conditions:
       - condition: numeric_state
         entity_id: sensor.battery_soc_mean
-        below: 84
+        below: 86
       - condition: time
         after: '12:55:00'
     - condition: and
@@ -59,6 +61,13 @@
         below: 92
       - condition: time
         after: '13:55:00'
+    - condition: and
+      conditions:
+      - condition: numeric_state
+        entity_id: sensor.battery_soc_mean
+        below: 98
+      - condition: time
+        after: '14:55:00'
   - condition: device
     type: is_on
     device_id: 73be0b81a93c4901708d886e1f886fee
