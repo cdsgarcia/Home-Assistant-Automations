@@ -52,7 +52,7 @@ Notes:
 - CST (Pace) bleeds cells 1–14 together, leaving only #15/#16; ~3 mV improvement per 1.5 h at rest. Balancer too weak to show as a voltage drop on 324Ah.
 - Gentai balancing was charge-only at baseline (FW 0x0A ignores register 0x2D; balance mode lives in ES-UP `0x1C7C`, see Settings changes); start 3.400V, delta 8mV.
 
-**Better** = smaller Δ at the same top-cell voltage, lower S2 #15 peak, CST #15/#16 closer to mean. **Worse** = rising Δ, new runner cells, or S2 #15 tripping at the current charge voltage (56.4V from 2026-11-17 to 2026-12-06; 57.6V, then 57.2V since 2026-12-07).
+**Better** = smaller Δ at the same top-cell voltage, lower S2 #15 peak, CST #15/#16 closer to mean. **Worse** = rising Δ, new runner cells, or S2 #15 tripping at the current charge voltage (56.4V from 2026-11-17 to 2026-12-06; 57.6V, then 57.2V on 2026-12-07; 57.8V since 2026-12-08).
 
 ## Settings changes (Gentai ES-UP, via `jbd_config`)
 
@@ -89,6 +89,7 @@ Original values were read from all three packs over BLE before any change. To re
 | 2026-12-08 07:09 | M1 only | Discharge current gain (`0x3800`+4, pinned address 1) | 10294 | 10400 | Overnight discharge 2026-12-07 17:00 to 12-08 07:00 (S1 as reference, 10 s grid): M1 read 3.4% less discharge than S1 (35.2 vs 36.3 Ah on the counters), about 1.6% less above 2 A, with the rest a low-current offset a gain can't fix. CST's drop (about 36.7%) is close to S1's 36.3%. Set partway to 10400 (full correction would be about 10450); write verified in a fresh ES-UP session. Charge on 2026-12-07 was within 1% of S1, so the charge gain is unchanged. |
 | 2026-12-08 07:09 | S2 only | Discharge current gain (`0x3800`+4, pinned address 3) | 9926 | 10200 | Same night: S2 read 4.5% less discharge than S1 (34.8 vs 36.3 Ah), about 5% less above 2 A. This conflicts with the earlier estimate behind 9926, so it was set partway to 10200 (full correction would be about 10450); write verified. Check the next full discharge and full-charge reset correction. |
 | 2026-12-08 11:31 | S2 only | Discharge current gain (`0x3800`+4, pinned address 3) | 10200 | 10350 | Refined from the same overnight discharge by current band vs S1: S2 reads about 3.6% low at 3 A and above (implies ~10290), about 7–10% low at 1.5–3 A, and at or above S1 below 1.5 A, so no single gain fits every band. 10350 sits between the loaded-range fit (~10290) and the 2 A-and-above and whole-night fits (~10390–10460); write verified. M1 kept at 10400 (matches S1 at 3 A and above; the shortfall at lower current is an offset). Recheck after the next full discharge. |
+| 2026-12-08 ~14:15 | Inverter | Max charge voltage | 57.2 V | 57.8 V | Set by the user, no BMS change, after advice against going above 57.2 V. At 57.2 V (14:15) the packs sat at 57.33–57.43 V with peaks CST #8 3.591, M1 #12 3.592, S1 #4 3.591, S2 #15 3.599 V (S2 about 50 mV under the 3.65 V OVP trip; Max Δ 13–26 mV). Risk: 57.6 V tripped M1/S1/CST on 11-06 and put every peak at about 3.63 V on 11-17 (CST above its 3.60 V alarm). Watch S2 #15 and the CST alarm on the next full charge; revert to 57.2 V or 56.4 V if any pack trips OVP. |
 
 ## Current Gain Table — live read 2026-12-08 11:32 (+08)
 
@@ -106,4 +107,4 @@ The 2026-12-06 changes (M1 charge and discharge, S2 charge) use S1-referenced to
 
 The 2026-12-08 discharge changes (M1 10400, S2 10200 then 10350) come from one overnight discharge compared with S1 (S1's drop matches CST's within about 0.4%). M1 and S2 show current-dependent errors (M1 reads 0.1–0.3 A low below about 3 A; S2 is about 3.6% low above 3 A), so the values were set between the loaded-range and whole-night fits, so check the next full discharge before any further change. The 2026-12-06 and 12-07 captures used the previous discharge gains (M1 10294, S2 9926; the 12-08 morning discharge also ran on those).
 
-Unchanged on all three packs: balance start 3400 mV, balance delta 8 mV, Cell Full 3600 mV, sleep 3000/2880 mV, RS485 protocol 6, CAN 0. Inverter: charge 57.2 V (since 2026-12-07 ~16:30; 57.6 V earlier that day; 56.4 V from 2026-11-17 ~16:25), stop charge 2 A, recharge 53.6 V. Balance mode: M1, S1 and S2 static.
+Unchanged on all three packs: balance start 3400 mV, balance delta 8 mV, Cell Full 3600 mV, sleep 3000/2880 mV, RS485 protocol 6, CAN 0. Inverter: charge 57.8 V (since 2026-12-08 ~14:15; 57.2 V from 2026-12-07 ~16:30; 57.6 V earlier that day; 56.4 V from 2026-11-17 ~16:25), stop charge 2 A, recharge 53.6 V. Balance mode: M1, S1 and S2 static.
