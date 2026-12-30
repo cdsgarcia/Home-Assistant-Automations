@@ -106,42 +106,34 @@ Notes:
 | 4 KiB synchronous writes | 304 kB/s (about 74 IOPS) |
 
 Notes:
-- Over the network the NAS is limited by its 800 MHz CPU and 256 MB RAM, not by the disk. Expect roughly 30 to 60 MB/s over SMB, well below the 1 Gbps link.
+- Over the network the NAS is limited by its 800 MHz CPU and 256 MB RAM, not by the disk (see the network table: 28 MiB/s write, 42 MiB/s read).
 - The drive is healthy but nearly 75% full. Plan capacity before adding new backup jobs.
-- The NAS does not run Docker and cannot host modern self-hosted applications. Use it as a backup target only.
+- **Verdict: no longer suitable as the primary NAS.** It is about 4 times slower than the gigabit link, has about 100 random IOPS, runs a 2012 OS and kernel with SMB1/SMB2 only and an old SSH, and cannot run Docker or modern apps. Use it only as a secondary or cold backup target.
 
 ## Network read/write benchmarks (SMB over wired gigabit)
 
-Client: AORUS (wired, 1 Gbps), DiskSpd 2.2 over SMB3, remote caching off (`-Sr`), single thread, one target at a time. Ceiling for 1 Gbps is about 112 MiB/s.
+All drives, over wired gigabit SMB3, one drive at a time. The 1 Gbps ceiling is about 112 MiB/s.
 
-| Target (server / drive) | Seq write 1 MiB QD4 | Seq read 1 MiB QD4 | Random read 4K QD8 | Random write 4K QD8 |
-|---|---|---|---|---|
-| **AP34 / Kingston 2 TB NVMe (USB 3)** | 112.4 MiB/s | 111.0 MiB/s | 2,996 IOPS (11.7 MiB/s) | 2,969 IOPS (11.6 MiB/s) |
-| **AP34 / Toshiba 512 GB SATA (USB 3)** | 112.3 MiB/s | 110.8 MiB/s | 2,947 IOPS (11.5 MiB/s) | 3,330 IOPS (13.0 MiB/s) |
-| AP34 / Kingston 2 TB on bad cable (USB 2) | 37.1 MiB/s | 28.6 to 51.9 MiB/s | 2,650 to 2,701 IOPS | 2,954 to 3,274 IOPS |
-| **NAS6TB / WD Red 6 TB** | 28.3 MiB/s | 41.9 MiB/s | 122 IOPS (0.5 MiB/s) | 96 IOPS (0.4 MiB/s) |
-| AORUS D: Samsung NVMe (from a Wi-Fi PC) | 48.2 MiB/s | 53.6 MiB/s | 1,551 IOPS (6.1 MiB/s) | 1,304 IOPS (5.1 MiB/s) |
+| Server | Drive | Seq write | Seq read | 4K rand read | 4K rand write | Client / method |
+|---|---|---|---|---|---|---|
+| AP34 | Kingston 2 TB NVMe (USB 3) | 112.4 MiB/s | 111.0 MiB/s | 2,996 IOPS | 2,969 IOPS | AORUS, DiskSpd |
+| AP34 | Toshiba 512 GB SATA (USB 3) | 112.3 MiB/s | 110.8 MiB/s | 2,947 IOPS | 3,330 IOPS | AORUS, DiskSpd |
+| NAS6TB | WD Red 6 TB | 28.3 MiB/s | 41.9 MiB/s | 122 IOPS | 96 IOPS | AORUS, DiskSpd |
+| AORUS | Y: WD30EZRS 3 TB HDD | 93.3 MiB/s | 110.9 MiB/s | n/a | n/a | AP34, smbclient |
+| AORUS | Z: ST3000DM007 3 TB HDD (SMR) | 91.8 MiB/s | 110.5 MiB/s | n/a | n/a | AP34, smbclient |
+| AORUS | C: Gigabyte 1 TB NVMe | 94.8 MiB/s | 110.7 MiB/s | n/a | n/a | AP34, smbclient |
+| AORUS | D: Samsung 119 GB NVMe | 96.2 MiB/s | 110.8 MiB/s | n/a | n/a | AP34, smbclient |
 
-### AORUS drives over the network (client: AP34, wired)
-
-Client: AP34 (`smbclient`, SMB3, one 3 GiB sequential stream, 4 drives tested one at a time) against temporary shares on each AORUS drive. Sequential only; `smbclient` cannot do random I/O.
-
-| AORUS drive | Network write | Network read |
-|---|---|---|
-| Y: WD30EZRS (HDD) | 93.3 MiB/s | 110.9 MiB/s |
-| Z: ST3000DM007 (HDD, SMR) | 91.8 MiB/s | 110.5 MiB/s |
-| C: Gigabyte NVMe | 94.8 MiB/s | 110.7 MiB/s |
-| D: Samsung NVMe | 96.2 MiB/s | 110.8 MiB/s |
-
-- Reads hit the gigabit limit on every drive, including the HDDs.
-- All four writes are about 92 to 96 MiB/s regardless of drive. That means the limit is the AP34 client (single `smbclient` stream on a Celeron) and Windows write caching (3 GiB goes into AORUS's 32 GB RAM), not the drives. Sustained writes larger than RAM, or random writes, will be slower on the HDDs (see the local DiskSpd table).
+Methods:
+- **DiskSpd rows:** DiskSpd 2.2 on AORUS (wired), remote caching off (`-Sr`), single thread, 1 MiB QD4 sequential and 4K QD8 random, 2 to 4 GB file.
+- **smbclient rows:** `smbclient` on AP34 (wired), one 3 GiB sequential stream to a temporary share on each AORUS drive. `smbclient` cannot do random I/O, so there are no 4K figures.
 
 Notes:
-- Both AP34 USB drives saturate the gigabit link, so the network, not the drive, is the limit. Use them freely as backup targets.
-- The AP34 4K random figures (about 3,000 IOPS) are limited by SMB round-trip latency, not the drives.
-- NAS6TB is CPU-bound (800 MHz): 28 to 42 MiB/s over the network against 83 to 155 MB/s locally. Random 4K is very slow (about 100 IOPS), so use it only for large sequential backups.
-- The AORUS D: Wi-Fi row above is a Wi-Fi limit only. Use the wired AP34 table below it for D:.
-- The tables above use AORUS as the client; AORUS's own drives were tested with AP34 as the client.
+- Every drive except the NAS reaches the gigabit limit on reads, including the HDDs.
+- The four AORUS write results (92 to 96 MiB/s) are limited by the AP34 client (single `smbclient` stream on a Celeron) and Windows write caching (3 GiB fits in AORUS's 32 GB RAM), not by the drives. Writes larger than RAM, or random writes, will be slower on the HDDs (see the local DiskSpd table).
+- The AP34 4K figures (about 3,000 IOPS) are limited by SMB round-trip latency, not the drives.
+- The 2 TB Kingston on a bad cable (USB 2) measured only 37 MiB/s write and 29 to 52 MiB/s read.
+- NAS6TB is CPU-bound (800 MHz): 28 to 42 MiB/s over the network against 83 to 155 MB/s locally.
 
 ## Planning takeaways
 
@@ -149,8 +141,9 @@ Notes:
 |---|---|---|
 | Always-on services, HA | AP34 eMMC | Always on, but only 3.7 GB RAM and a slow eMMC. Keep heavy apps off it. |
 | Fast storage / scratch | AORUS NVMe (C:) | Not benchmarked here, but far faster than every other disk |
-| Bulk backups, media | AORUS Z: (sequential only), NAS6TB, AP34 2 TB USB | Large capacity. Avoid random-write workloads on Z: (SMR) |
-| Off-site style backup copy | NAS6TB | Separate device with a healthy 6 TB drive, 1.5 TB free |
+| Primary NAS / file share | AP34 USB drives (or a new NAS) | Both USB drives saturate gigabit. NAS6TB is too slow for this role. |
+| Bulk backups, media | AORUS Z: (sequential only), AP34 2 TB USB | Large capacity. Avoid random-write workloads on Z: (SMR) |
+| Secondary / cold backup copy | NAS6TB | Separate device with a healthy 6 TB drive, 1.5 TB free, but slow (28 MiB/s write) |
 | Do not rely on as only copy | AORUS Y: (WD Green) | Old, logged read errors |
 
 The AP34 2 TB drive now runs at USB 3 (about 3 times faster than before the cable change). Both AP34 USB drives are good, network-limited backup targets.
@@ -160,5 +153,5 @@ The AP34 2 TB drive now runs at USB 3 (about 3 times faster than before the cabl
 - **AP34:** fio inside a temporary Terminal and SSH add-on for the eMMC. Direct access to the USB devices is blocked there, so they were tested over SMB from AORUS (DiskSpd).
 - **AORUS:** DiskSpd 2.2 over SSH, with `-Su` (unbuffered) and 25 s runs per test. The test file was removed afterwards.
 - **NAS6TB:** `dd` and `hdparm` over SSH, with `oflag=direct` / `iflag=direct` after dropping the page cache. The test file was removed afterwards.
-- **Network tests:** DiskSpd from AORUS to temporary SMB logins and shares (4 GB files on AP34, 2 GB on the NAS), run one target at a time. The temporary accounts, shares and test files were removed afterwards.
+- **Network tests:** DiskSpd from AORUS to AP34 and NAS6TB (4 GB files on AP34, 2 GB on the NAS), and `smbclient` from AP34 to AORUS's four drives, run one target at a time using temporary SMB logins and shares. They were removed afterwards.
 - Drives were tested one at a time with no other benchmark running. AP34 and NAS6TB may still have had light background activity.
