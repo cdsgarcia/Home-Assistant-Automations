@@ -21,27 +21,24 @@ Measured on **2026-12-30**. Serial numbers, MAC addresses and credentials are in
 
 | Device | Drive | Capacity | Enclosure | Link | Filesystem | Mounted as |
 |---|---|---|---|---|---|---|
-| `sda` | Toshiba KSG60ZMV512G M.2 2280 SATA SSD | 512 GB (477 GB usable) | JMicron USB-to-ATA bridge (152d:0578) | USB 3 SuperSpeed (5000 Mbps) | exFAT, Ventoy layout (data + 32 MB `VTOYEFI`) | `/share/Ventoy`, 12 GB used |
-| `sdb` | Kingston SNV2S2000G M.2 NVMe SSD | 2 TB (1.8 TiB) | Realtek RTL9210B-CG (0bda:9210) | **USB 2 high-speed (480 Mbps)** | exFAT | `/share/NSwitch`, 546 GB used |
+| `sda` | Toshiba KSG60ZMV512G M.2 2280 SATA SSD | 512 GB (477 GB usable) | JMicron USB-to-ATA bridge (152d:0578) | USB 3 SuperSpeed (5 Gbps), port `usb 2-3` | exFAT, Ventoy layout (data + 32 MB `VTOYEFI`) | `/share/Ventoy`, 12 GB used |
+| `sdb` | Kingston SNV2S2000G M.2 NVMe SSD | 2 TB (1.8 TiB) | Realtek RTL9210B-CG (0bda:9210) | USB 3 SuperSpeed (5 Gbps), port `usb 2-2` | exFAT | `/share/NSwitch`, 546 GB used |
+
+(Device letters and ports change when drives are re-plugged. Values above are from the last arrangement, 2026-12-30 15:11.)
 
 Notes:
-- Both enclosures use the `usb-storage` driver (not UAS), which limits throughput and queue depth.
-- The 2 TB enclosure fell back to USB 2 because the USB 3 lane on port 3 fails to enable
-  (`usb usb2-port3: Cannot enable. Maybe the USB cable is bad?`). Re-plug it into the USB 3 port the 512 GB drive uses, or use a different USB 3 cable, to get full NVMe speed.
+- The AP34 has one USB 3 bus (Bus 2, 7 ports) and one USB 2 bus (Bus 1, 8 ports). A USB 3 enclosure on a bad cable silently falls back to Bus 1 (USB 2). Check `usb 2-x ... SuperSpeed` in the host log to confirm.
+- Both enclosures use the `usb-storage` driver (not UAS), which limits queue depth.
+- The 2 TB enclosure first ran at USB 2 speed (37 MiB/s write) because of a poor cable (`usb usb2-port3: Cannot enable. Maybe the USB cable is bad?`). After changing the cable it links at SuperSpeed and reaches the gigabit limit. The cable was the fault, not the port or drive.
 - exFAT has no journal. The 2 TB volume was flagged "not properly unmounted" after being unplugged. Always stop or unmount before unplugging.
-- A 500 GB USB enclosure that failed to link on the same port works on AORUS, so the fault was the port or cable, not the drive.
 
 ### Benchmarks
 
-The two USB drives could not be benchmarked directly. The Terminal and SSH add-on cannot mount them or open the raw devices, and Samba from AORUS needs credentials AORUS does not have. Over a wired gigabit link, network speed (about 110 MB/s) would cap results anyway.
+Local access to the USB drives is blocked inside add-ons, so both were tested **over the network** from AORUS (see the network section below). Both reach the gigabit limit, so the real local speed of each drive is higher than shown.
 
 | Test | Result | Notes |
 |---|---|---|
-| Kingston 2 TB, theoretical limit | ~40 MB/s | USB 2 link (480 Mbps) |
-| Toshiba 512 GB, theoretical limit | ~400+ MB/s | SATA over USB 3; real speed unmeasured |
 | eMMC system disk (fio, 4 GB file, direct I/O) | write 60 MiB/s, read 175 MiB/s, 4K random read ~5.5k IOPS, 4K random write ~2.1k IOPS | Approximate: run while Home Assistant was active; random read partly cached |
-
-To measure the USB drives properly, run `fio` on the host (SSH on port 22222 with a key on a `CONFIG`-labelled USB stick), or copy a large file over SMB from a wired PC.
 
 ## AORUS (192.168.8.51) - Windows 11 desktop, not always on
 
@@ -53,7 +50,7 @@ To measure the USB drives properly, run `fio` on the host (SSH on port 22222 wit
 | Disk | Model | Type | Capacity | Volume | Free | Health |
 |---|---|---|---|---|---|---|
 | 3 | Gigabyte AG450E1024-G | NVMe SSD | 954 GB | C: (boot, 800 GB NTFS) | 672 GB | Healthy |
-| 2 | Samsung MZFLV128HCGR | NVMe SSD | 119 GB | none (has a Home Assistant OS layout, unused) | - | Healthy |
+| 2 | Samsung MZFLV128HCGR (OEM) | NVMe SSD | 119 GB (128 GB) | D: NTFS, 119 GB | 119 GB (empty) | Healthy, 40 C, wear 0% |
 | 0 | Seagate ST3000DM007 | SATA HDD, SMR | 3 TB (2795 GB) | Z: `HDD2` NTFS | 862 GB | Healthy, 870 power-on hours |
 | 1 | WD WD30EZRS (WD Green) | SATA HDD | 3 TB (2795 GB) | Y: `HDD1` NTFS | 698 GB | Healthy, 4,371 power-on hours, **14 read errors logged** |
 
@@ -66,10 +63,17 @@ Watch item: the WD Green (Y:) is old and has logged 14 read errors. Do not rely 
 | **Y: WD30EZRS** | 84 MiB/s | 87 MiB/s | 290 IOPS (1.1 MiB/s) | 232 IOPS (0.9 MiB/s) |
 | **Z: ST3000DM007** | 120 MiB/s | 123 MiB/s | 271 IOPS (1.1 MiB/s) | **60 IOPS (0.2 MiB/s)** |
 
+Disk 2 (D: Samsung NVMe), 8 GB file, unbuffered, write-through for writes:
+
+| Drive | Seq write 1M QD8 | Seq read 1M QD8 | Random read 4K QD32 x4 threads | Random write 4K QD32 x4 threads |
+|---|---|---|---|---|
+| **D: Samsung MZFLV128** | 148 MiB/s | 1,194 MiB/s | 260,541 IOPS (1,018 MiB/s) | 37,720 IOPS (147 MiB/s) |
+
 Notes:
+- D: reads fast but sustained writes are slow (about 148 MiB/s write-through), which is typical for an old OEM NVMe with no DRAM cache. Fine for scratch, cache or VM images that mostly read.
 - The Seagate ST3000DM007 is a shingled (SMR) drive. Its random-write collapse (60 IOPS, 544 ms average latency) is the SMR signature. Avoid it for databases, VM disks and many small writes. It is fine for large sequential backups.
 - The WD Green was about 75% full during the test, so it was running on slower inner tracks.
-- The NVMe drives were not benchmarked (not requested).
+- The C: NVMe (Gigabyte AG450E1024-G) was not benchmarked.
 
 ## NAS3TB (192.168.8.50) - WD My Book Live style NAS, not always on
 
@@ -98,6 +102,25 @@ Notes:
 - The drive is healthy but nearly 75% full. Plan capacity before adding new backup jobs.
 - The NAS does not run Docker and cannot host modern self-hosted applications. Use it as a backup target only.
 
+## Network read/write benchmarks (SMB over wired gigabit)
+
+Client: AORUS (wired, 1 Gbps), DiskSpd 2.2 over SMB3, remote caching off (`-Sr`), single thread, one target at a time. Ceiling for 1 Gbps is about 112 MiB/s.
+
+| Target (server / drive) | Seq write 1 MiB QD4 | Seq read 1 MiB QD4 | Random read 4K QD8 | Random write 4K QD8 |
+|---|---|---|---|---|
+| **AP34 / Kingston 2 TB NVMe (USB 3)** | 112.4 MiB/s | 111.0 MiB/s | 2,996 IOPS (11.7 MiB/s) | 2,969 IOPS (11.6 MiB/s) |
+| **AP34 / Toshiba 512 GB SATA (USB 3)** | 112.3 MiB/s | 110.8 MiB/s | 2,947 IOPS (11.5 MiB/s) | 3,330 IOPS (13.0 MiB/s) |
+| AP34 / Kingston 2 TB on bad cable (USB 2) | 37.1 MiB/s | 28.6 to 51.9 MiB/s | 2,650 to 2,701 IOPS | 2,954 to 3,274 IOPS |
+| **NAS3TB / WD Red 6 TB** | 28.3 MiB/s | 41.9 MiB/s | 122 IOPS (0.5 MiB/s) | 96 IOPS (0.4 MiB/s) |
+| AORUS D: Samsung NVMe (from a Wi-Fi PC) | 48.2 MiB/s | 53.6 MiB/s | 1,551 IOPS (6.1 MiB/s) | 1,304 IOPS (5.1 MiB/s) |
+
+Notes:
+- Both AP34 USB drives saturate the gigabit link, so the network, not the drive, is the limit. Use them freely as backup targets.
+- The AP34 4K random figures (about 3,000 IOPS) are limited by SMB round-trip latency, not the drives.
+- NAS3TB is CPU-bound (800 MHz): 28 to 42 MiB/s over the network against 83 to 155 MB/s locally. Random 4K is very slow (about 100 IOPS), so use it only for large sequential backups.
+- The AORUS D: network test was run from a Wi-Fi PC because no second wired Windows client exists, so the result is a Wi-Fi limit, not a drive limit.
+- Network tests on the AORUS HDDs (Y:, Z:) were not run; AORUS drives need a second wired client.
+
 ## Planning takeaways
 
 | Role | Best fit | Why |
@@ -108,11 +131,12 @@ Notes:
 | Off-site style backup copy | NAS3TB | Separate device with a healthy 6 TB drive, 1.5 TB free |
 | Do not rely on as only copy | AORUS Y: (WD Green) | Old, logged read errors |
 
-Fastest wins to get: move the AP34 2 TB drive to a USB 3 port (4 to 10 times faster), and benchmark both AP34 USB drives from the host once SSH on port 22222 is set up.
+The AP34 2 TB drive now runs at USB 3 (about 3 times faster than before the cable change). Both AP34 USB drives are good, network-limited backup targets.
 
 ## How the tests were run
 
-- **AP34:** fio inside a temporary Terminal and SSH add-on. Direct access to the USB devices is blocked there, so only the eMMC could be tested.
+- **AP34:** fio inside a temporary Terminal and SSH add-on for the eMMC. Direct access to the USB devices is blocked there, so they were tested over SMB from AORUS (DiskSpd).
 - **AORUS:** DiskSpd 2.2 over SSH, with `-Su` (unbuffered) and 25 s runs per test. The test file was removed afterwards.
 - **NAS3TB:** `dd` and `hdparm` over SSH, with `oflag=direct` / `iflag=direct` after dropping the page cache. The test file was removed afterwards.
+- **Network tests:** DiskSpd from AORUS to temporary SMB logins and shares (4 GB files on AP34, 2 GB on the NAS), run one target at a time. The temporary accounts, shares and test files were removed afterwards.
 - Drives were tested one at a time with no other benchmark running. AP34 and NAS3TB may still have had light background activity.
