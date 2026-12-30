@@ -9,7 +9,7 @@ Measured on **2026-12-30**. Serial numbers, MAC addresses and credentials are in
 |---|---|---|---|---|---|---|
 | **AP34** | 192.168.8.60 | Yes (Home Assistant host) | Home Assistant OS (Linux 6.18) | Intel Celeron N3450, 4 cores, 1.1 GHz (burst ~2.0 GHz) | 3.7 GB (+1.2 GB swap) | 1 x Ethernet |
 | **AORUS** | 192.168.8.51 | No | Windows 11 Enterprise (10.0.26300) | AMD Ryzen 5 5600G, 6C/12T | 32 GB DDR4-3200 (2 x 16 GB Kingston) | Realtek 2.5GbE, linked at 1 Gbps |
-| **NAS3TB** (hostname `NAS6TB`) | 192.168.8.50 | No | Debian 5.0 / WD firmware 02.43.10-048, Linux 2.6.32 (2012) | AMCC APM82181 PowerPC, 800 MHz, 1 core | 256 MB | 1 Gbps full duplex |
+| **NAS6TB** | 192.168.8.50 | No | Debian 5.0 / WD firmware 02.43.10-048, Linux 2.6.32 (2012) | AMCC APM82181 PowerPC, 800 MHz, 1 core | 256 MB | 1 Gbps full duplex |
 
 ## AP34 (192.168.8.60) - Home Assistant OS, always on
 
@@ -83,9 +83,9 @@ Notes:
 - The WD Green was about 75% full during the test, so it was running on slower inner tracks.
 - **C: NVMe** was not benchmarked locally, only over the network.
 
-## NAS3TB (192.168.8.50) - WD My Book Live style NAS, not always on
+## NAS6TB (192.168.8.50) - WD My Book Live style NAS, not always on
 
-- **Hostname:** `NAS6TB`. The name says 3TB, but the drive is 6 TB.
+- **Hostname:** `NAS6TB` (6 TB drive).
 - **Hardware:** AMCC APM82181 (PowerPC 44x, "apollo3g"), 800 MHz, 256 MB RAM, 500 MB swap. Very little free memory.
 - **OS:** Debian 5.0 with WD firmware 02.43.10-048 (2012 kernel 2.6.32). OpenSSH 5.1p1 (accepts only `ssh-rsa` / `ssh-dss` host keys, so modern SSH clients need `-o HostKeyAlgorithms=+ssh-rsa -o KexAlgorithms=+diffie-hellman-group14-sha1`). Samba (`smbd`) installed.
 - **Network:** 1 Gbps full duplex.
@@ -119,7 +119,7 @@ Client: AORUS (wired, 1 Gbps), DiskSpd 2.2 over SMB3, remote caching off (`-Sr`)
 | **AP34 / Kingston 2 TB NVMe (USB 3)** | 112.4 MiB/s | 111.0 MiB/s | 2,996 IOPS (11.7 MiB/s) | 2,969 IOPS (11.6 MiB/s) |
 | **AP34 / Toshiba 512 GB SATA (USB 3)** | 112.3 MiB/s | 110.8 MiB/s | 2,947 IOPS (11.5 MiB/s) | 3,330 IOPS (13.0 MiB/s) |
 | AP34 / Kingston 2 TB on bad cable (USB 2) | 37.1 MiB/s | 28.6 to 51.9 MiB/s | 2,650 to 2,701 IOPS | 2,954 to 3,274 IOPS |
-| **NAS3TB / WD Red 6 TB** | 28.3 MiB/s | 41.9 MiB/s | 122 IOPS (0.5 MiB/s) | 96 IOPS (0.4 MiB/s) |
+| **NAS6TB / WD Red 6 TB** | 28.3 MiB/s | 41.9 MiB/s | 122 IOPS (0.5 MiB/s) | 96 IOPS (0.4 MiB/s) |
 | AORUS D: Samsung NVMe (from a Wi-Fi PC) | 48.2 MiB/s | 53.6 MiB/s | 1,551 IOPS (6.1 MiB/s) | 1,304 IOPS (5.1 MiB/s) |
 
 ### AORUS drives over the network (client: AP34, wired)
@@ -139,7 +139,7 @@ Client: AP34 (`smbclient`, SMB3, one 3 GiB sequential stream, 4 drives tested on
 Notes:
 - Both AP34 USB drives saturate the gigabit link, so the network, not the drive, is the limit. Use them freely as backup targets.
 - The AP34 4K random figures (about 3,000 IOPS) are limited by SMB round-trip latency, not the drives.
-- NAS3TB is CPU-bound (800 MHz): 28 to 42 MiB/s over the network against 83 to 155 MB/s locally. Random 4K is very slow (about 100 IOPS), so use it only for large sequential backups.
+- NAS6TB is CPU-bound (800 MHz): 28 to 42 MiB/s over the network against 83 to 155 MB/s locally. Random 4K is very slow (about 100 IOPS), so use it only for large sequential backups.
 - The AORUS D: Wi-Fi row above is a Wi-Fi limit only. Use the wired AP34 table below it for D:.
 - The tables above use AORUS as the client; AORUS's own drives were tested with AP34 as the client.
 
@@ -149,8 +149,8 @@ Notes:
 |---|---|---|
 | Always-on services, HA | AP34 eMMC | Always on, but only 3.7 GB RAM and a slow eMMC. Keep heavy apps off it. |
 | Fast storage / scratch | AORUS NVMe (C:) | Not benchmarked here, but far faster than every other disk |
-| Bulk backups, media | AORUS Z: (sequential only), NAS3TB, AP34 2 TB USB | Large capacity. Avoid random-write workloads on Z: (SMR) |
-| Off-site style backup copy | NAS3TB | Separate device with a healthy 6 TB drive, 1.5 TB free |
+| Bulk backups, media | AORUS Z: (sequential only), NAS6TB, AP34 2 TB USB | Large capacity. Avoid random-write workloads on Z: (SMR) |
+| Off-site style backup copy | NAS6TB | Separate device with a healthy 6 TB drive, 1.5 TB free |
 | Do not rely on as only copy | AORUS Y: (WD Green) | Old, logged read errors |
 
 The AP34 2 TB drive now runs at USB 3 (about 3 times faster than before the cable change). Both AP34 USB drives are good, network-limited backup targets.
@@ -159,6 +159,6 @@ The AP34 2 TB drive now runs at USB 3 (about 3 times faster than before the cabl
 
 - **AP34:** fio inside a temporary Terminal and SSH add-on for the eMMC. Direct access to the USB devices is blocked there, so they were tested over SMB from AORUS (DiskSpd).
 - **AORUS:** DiskSpd 2.2 over SSH, with `-Su` (unbuffered) and 25 s runs per test. The test file was removed afterwards.
-- **NAS3TB:** `dd` and `hdparm` over SSH, with `oflag=direct` / `iflag=direct` after dropping the page cache. The test file was removed afterwards.
+- **NAS6TB:** `dd` and `hdparm` over SSH, with `oflag=direct` / `iflag=direct` after dropping the page cache. The test file was removed afterwards.
 - **Network tests:** DiskSpd from AORUS to temporary SMB logins and shares (4 GB files on AP34, 2 GB on the NAS), run one target at a time. The temporary accounts, shares and test files were removed afterwards.
-- Drives were tested one at a time with no other benchmark running. AP34 and NAS3TB may still have had light background activity.
+- Drives were tested one at a time with no other benchmark running. AP34 and NAS6TB may still have had light background activity.
