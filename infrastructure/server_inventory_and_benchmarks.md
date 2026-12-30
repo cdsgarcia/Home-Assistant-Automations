@@ -202,6 +202,17 @@ Users on NAS6TB: `Administrator` (Charles), `kodi`, `Pat`. Passwords are not rec
 - LXC 100 `nas` (Debian 13, unprivileged, 2 cores, 1 GB RAM, starts on boot, 192.168.8.59) runs Samba 4.22 with SMB2 minimum. Y: and Z: are bind-mounted at `/srv/disk-y` and `/srv/disk-z`. All files are accessed as the container user `nasdata`; Samba users `administrator`, `kodi`, `pat` use the NAS6TB password hashes.
 - Shares match the NAS6TB table above. `CharlesFiles`, `TorrentFiles`, `FancyPictures`, `LittleTortle`, `PaT`, `Videos` and `Public` are on Z:. `PCGames` and `NSwitch` (originally inside `CharlesFiles`) are separate shares on Y:. `Public` requires a login (no guest).
 
+### Immich, Jellyfin and power tuning (Proxmox, 2026-12-30)
+
+- **LXC 101 `apps`** (Debian 13, unprivileged with nesting, 4 cores, 8 GB RAM, 120 GB thin disk on the NVMe pool, starts on boot, 192.168.8.45). Docker with:
+  - **Immich** at `http://192.168.8.45:2283` (server, machine learning, Redis, PostgreSQL). Library, database and thumbnails are on the NVMe-backed container disk under `/opt/immich` (`library`, `postgres`). The DB password is generated and kept only in `/opt/immich/.env` inside the container.
+  - **Jellyfin** at `http://192.168.8.45:8096`. Config and cache in `/opt/jellyfin`. The NAS `Videos` share is mounted read-only at `/media/videos`.
+  - The Ryzen iGPU (`/dev/dri/renderD128`, VA-API via `radeonsi`) is passed into the container for hardware transcoding. In Jellyfin enable VAAPI under Dashboard > Playback; in Immich enable hardware transcoding in Administration > Video Transcoding.
+  - First login creates the admin account (the first user to register).
+- **Power tuning** (host service `power-tune.service`, applied at boot): CPU governor `powersave` with energy preference `balance_power` (`amd-pstate-epp`), PCIe ASPM `powersupersave`, SATA link power management `med_power_with_dipm` where supported. HDDs (Y:, Z:) spin down after 30 minutes idle (`hdparm -S 241` via a udev rule). USB autosuspend is left off for the two USB drives.
+- The Windows 11 VM was postponed. The VirtIO driver ISO is already in `local:iso/virtio-win.iso`.
+- **IP note:** the router's DHCP pool is 192.168.8.50 to 192.168.8.99, so 192.168.8.51, .59 and .60 are inside it. Reserve them in the router later, or move to addresses outside the pool.
+
 ### Converting Y: and Z: from NTFS to ext4 (later, one drive at a time)
 
 Do not do this during the Proxmox install. Y: and Z: hold the second copy of the NAS6TB data, so wiping one leaves NAS6TB as the only copy until the data is back.
