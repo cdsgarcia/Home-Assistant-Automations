@@ -58,7 +58,7 @@ Local access to the USB drives is blocked inside add-ons, so both were tested **
 | Disk | Model | Type | Capacity | Volume | Free | Health |
 |---|---|---|---|---|---|---|
 | 3 | Gigabyte AG450E1024-G | NVMe SSD | 954 GB | C: (boot, 800 GB NTFS) | 672 GB | Healthy |
-| 2 | Samsung MZFLV128HCGR (OEM) | NVMe SSD | 119 GB (128 GB) | D: NTFS, 119 GB | 119 GB (empty) | Healthy, 40 C, wear 0% |
+| 2 | Samsung MZFLV128HCGR (OEM) | NVMe SSD | 119 GB (128 GB) | D: NTFS, 119 GB | 111 GB (nearly empty) | Healthy, 40 C, wear 0% |
 | 0 | Seagate ST3000DM007 | SATA HDD, SMR | 3 TB (2795 GB) | Z: `HDD2` NTFS | 862 GB | Healthy, 870 power-on hours |
 | 1 | WD WD30EZRS (WD Green) | SATA HDD | 3 TB (2795 GB) | Y: `HDD1` NTFS | 698 GB | Healthy, 4,371 power-on hours, **14 read errors logged** |
 
@@ -112,7 +112,7 @@ Notes:
 
 ## Network read/write benchmarks (SMB over wired gigabit)
 
-All drives, over wired gigabit SMB3, one drive at a time. The 1 Gbps ceiling is about 112 MiB/s.
+All drives, over wired gigabit SMB (SMB3 where supported; NAS6TB's Samba 3.6 tops out at SMB 2.0), one drive at a time. The 1 Gbps ceiling is about 112 MiB/s.
 
 | Server | Drive | Seq write | Seq read | 4K rand read | 4K rand write | Client / method |
 |---|---|---|---|---|---|---|
@@ -149,6 +149,56 @@ Notes:
 | Do not rely on as only copy | AORUS Y: (WD Green) | Old, logged read errors |
 
 The AP34 2 TB drive now runs at USB 3 (about 3 times faster than before the cable change). Both AP34 USB drives are good, network-limited backup targets.
+
+## Planned roles and AORUS migration (proposal, 2026-12-30)
+
+All three machines are on the EcoFlow, which acts as a UPS.
+
+| Server | Planned role | Power |
+|---|---|---|
+| AP34 | Home Assistant OS, torrent client, orchestrates wake-up, backup and shutdown | Always on |
+| AORUS | Proxmox host, primary NAS (Samba) | On demand (wake-on-LAN) |
+| NAS6TB | Backup target for AORUS | Powered by an HA smart plug only during backups |
+
+### AORUS facts that shape the plan
+
+- **CPU/GPU:** Ryzen 5 5600G has an iGPU, so the board has video output without a graphics card (the discrete GPU was sold). Proxmox can be installed and managed without extra hardware.
+- **Board:** mini-ITX B550I AORUS PRO AX, 2 x 16 GB DDR4-3200, Realtek 2.5GbE (links at 1 Gbps; the switch or the peer is the limit). BIOS FCc (2023).
+- **Windows boot files** (EFI System Partition, 100 MB) are on **disk 3, the 1 TB NVMe (C:)**, not on D:. So D: can be wiped for Proxmox without touching Windows. C: has no BitLocker.
+- **Hibernation is off**, so Fast Startup is not active and NTFS volumes are shut down cleanly (Linux can mount Y: and Z: read/write).
+- **Disk usage:** Y: 698 GB free of 2,795 GB, Z: 862 GB free of 2,795 GB. About 4 TB of the 5.6 TB is used, mostly the NAS6TB copy.
+- **Current backup:** `balong-NAS3TB_Backup.bat` (in OneDrive), run by hand over RDP, uses `robocopy /MIR /R:0 /W:0`. It does both directions: AORUS user data (OneDrive, documents, games, LaunchBox) to the NAS `CharlesFiles` share, and NAS shares (`CharlesFiles`, `FancyPictures`, `LittleTortle`, `PaT`, `Public`, `TorrentFiles\torrents-Backup`, `Videos`) to Z:, with `PCGames` and `NSwitch` to Y:. `/MIR` deletes files at the destination that are missing at the source, so reversing the direction needs care.
+- **NAS6TB SMB:** Samba 3.6.5 supports SMB1 and SMB2 only. The Windows SMB1 client is disabled on AORUS and robocopy and the benchmarks still work, so it negotiates SMB 2.0. On Linux use `mount -t cifs -o vers=2.0`.
+
+### Proposed layout
+
+- **Proxmox on D: (119 GB NVMe).** Leave Windows on C: untouched. Windows stays bootable bare-metal, so going back to gaming means booting C: (no restore or P2V needed). Take a full image of C: first (Veeam Agent or Macrium) and keep it on the AP34 2 TB drive, not on NAS6TB (too slow).
+- **C: NVMe** keeps Windows. Add VM or container storage later by shrinking C: if needed (670 GB free of 800 GB).
+- **Y: and Z:** keep NTFS at first (mount with `ntfs3`). Move to ext4 or XFS later once the data has a verified second copy. Z: is SMR, so avoid ZFS or RAID resilvers on it. Y: has logged read errors, so the NAS6TB copy matters.
+- **Samba** in a Proxmox LXC with bind mounts (lightest), or OpenMediaVault in a VM with disks passed through by ID.
+- **Backup to NAS6TB:** rsync over a CIFS mount (SMB 2.0) from a cron or HA-triggered job, with `--dry-run` and a `--delete` limit first. Snapshots or a retention folder protect against accidental deletion. NAS6TB write speed (28 MiB/s) means the first full copy of about 4 TB takes days. Incrementals are quick.
+- **HA flow (later):** wake AORUS (WoL), smart plug on for NAS6TB, wait for ping, run backup, SSH shutdown NAS6TB, wait for ping loss, plug off, shut down AORUS. Gate it on battery SOC (for example above 90%) to fit the solar automations.
+- A cache NVMe for the NAS gives little at gigabit (the HDDs already reach about 100 MiB/s and 32 GB RAM caches reads). A 2.5 GbE switch and NIC on NAS6TB's side would help more, but NAS6TB only has 1 GbE.
+
+### Switching between Proxmox and Windows (one-time boot)
+
+AORUS currently uses `Select-OneTimeBoot.ps1` (via `Select-OneTimeBoot.bat`) to set the UEFI `BootNext` variable so the next restart boots another drive once. Proxmox can do the same with `efibootmgr`:
+
+```
+efibootmgr                 # list entries, find the Windows Boot Manager number (e.g. 0003)
+efibootmgr -n 0003         # boot Windows ONCE, then return to the default (Proxmox)
+reboot
+```
+
+Windows keeps its own boot manager on C:, so no GRUB changes are needed. The same can be wired to an HA button over SSH. For the reverse (Windows to Proxmox), keep the existing PowerShell script and pick the Proxmox entry. Decide which OS is the default: for a NAS, Proxmox should be the default.
+
+### Risks and open items
+
+- A full image of C: should be tested (restore or mount) before wiping D: or changing boot order.
+- Confirm Proxmox sees the Realtek 2.5GbE (kernel `r8169` supports the RTL8125) and that wake-on-LAN works from a cold start (BIOS setting plus NIC setting).
+- Measure idle power before and after (smart plug with power meter). The saving comes mostly from powering off when idle, not from the OS.
+- NAS6TB should stay LAN-only (old Samba and SSH).
+- HA itself needs a backup copy outside AP34 (for example on the AP34 2 TB drive and on NAS6TB).
 
 ## How the tests were run
 
