@@ -26,6 +26,14 @@ Measured on **2026-12-30**. Serial numbers, MAC addresses and credentials are in
 
 (Device letters and ports change when drives are re-plugged. Values above are from the last arrangement, 2026-12-30 15:11.)
 
+USB 3 port map (physical location):
+
+| Kernel port | Location | Currently used by |
+|---|---|---|
+| `usb 2-1` | Back | free |
+| `usb 2-2` | Side, near the front | Kingston 2 TB |
+| `usb 2-3` | Side, near the back | Toshiba 512 GB |
+
 Notes:
 - The AP34 has one USB 3 bus (Bus 2, 7 ports) and one USB 2 bus (Bus 1, 8 ports). A USB 3 enclosure on a bad cable silently falls back to Bus 1 (USB 2). Check `usb 2-x ... SuperSpeed` in the host log to confirm.
 - Both enclosures use the `usb-storage` driver (not UAS), which limits queue depth.
