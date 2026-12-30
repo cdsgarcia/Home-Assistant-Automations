@@ -195,6 +195,13 @@ Users on NAS6TB: `Administrator` (Charles), `kodi`, `Pat`. Passwords are not rec
 | `Videos` | read/write | read/write | read-only |
 | `Public` | guest read/write | guest read/write | guest read/write |
 
+### Implemented on AORUS (Proxmox, 2026-12-30)
+
+- Proxmox VE 9.3 installed on the 1 TB Gigabyte NVMe (the original Windows C: disk was overwritten by mistake during install; the 119 GB Samsung is wiped and free). Free no-subscription repositories enabled, wake-on-LAN set on `nic0` (also enable it in BIOS).
+- Y: and Z: (NTFS) are mounted on the host at `/mnt/disk-y` and `/mnt/disk-z` (`ntfs3`, uid/gid 101000 = container uid/gid 1000).
+- LXC 100 `nas` (Debian 13, unprivileged, 2 cores, 1 GB RAM, starts on boot, 192.168.8.59) runs Samba 4.22 with SMB2 minimum. Y: and Z: are bind-mounted at `/srv/disk-y` and `/srv/disk-z`. All files are accessed as the container user `nasdata`; Samba users `administrator`, `kodi`, `pat` use the NAS6TB password hashes.
+- Shares match the NAS6TB table above. `CharlesFiles`, `TorrentFiles`, `FancyPictures`, `LittleTortle`, `PaT`, `Videos` and `Public` are on Z:. `PCGames` and `NSwitch` (originally inside `CharlesFiles`) are separate shares on Y:. `Public` requires a login (no guest).
+
 ### Converting Y: and Z: from NTFS to ext4 (later, one drive at a time)
 
 Do not do this during the Proxmox install. Y: and Z: hold the second copy of the NAS6TB data, so wiping one leaves NAS6TB as the only copy until the data is back.
