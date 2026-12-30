@@ -181,6 +181,20 @@ All three machines are on the EcoFlow, which acts as a UPS.
 - **HA flow (later):** wake AORUS (WoL), smart plug on for NAS6TB, wait for ping, run backup, SSH shutdown NAS6TB, wait for ping loss, plug off, shut down AORUS. Gate it on battery SOC (for example above 90%) to fit the solar automations.
 - A cache NVMe for the NAS gives little at gigabit (the HDDs already reach about 100 MiB/s and 32 GB RAM caches reads). A 2.5 GbE switch and NIC on NAS6TB's side would help more, but NAS6TB only has 1 GbE.
 
+### NAS6TB share permissions (to reproduce on the new Samba)
+
+Users on NAS6TB: `Administrator` (Charles), `kodi`, `Pat`. Passwords are not recorded here.
+
+| Share | Administrator | Pat | kodi |
+|---|---|---|---|
+| `CharlesFiles` | read/write | none | none |
+| `TorrentFiles` | read/write | none | none |
+| `FancyPictures` | read/write | read-only | none |
+| `LittleTortle` | read/write | read/write | none |
+| `PaT` | read/write | read/write | none |
+| `Videos` | read/write | read/write | read-only |
+| `Public` | guest read/write | guest read/write | guest read/write |
+
 ### Converting Y: and Z: from NTFS to ext4 (later, one drive at a time)
 
 Do not do this during the Proxmox install. Y: and Z: hold the second copy of the NAS6TB data, so wiping one leaves NAS6TB as the only copy until the data is back.
