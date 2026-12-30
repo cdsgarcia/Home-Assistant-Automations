@@ -81,7 +81,7 @@ Notes:
 - D: reads fast but sustained writes are slow (about 148 MiB/s write-through), which is typical for an old OEM NVMe with no DRAM cache. Fine for scratch, cache or VM images that mostly read.
 - The Seagate ST3000DM007 is a shingled (SMR) drive. Its random-write collapse (60 IOPS, 544 ms average latency) is the SMR signature. Avoid it for databases, VM disks and many small writes. It is fine for large sequential backups.
 - The WD Green was about 75% full during the test, so it was running on slower inner tracks.
-- The C: NVMe (Gigabyte AG450E1024-G) was not benchmarked.
+- **C: NVMe** was not benchmarked locally, only over the network.
 
 ## NAS3TB (192.168.8.50) - WD My Book Live style NAS, not always on
 
@@ -122,12 +122,26 @@ Client: AORUS (wired, 1 Gbps), DiskSpd 2.2 over SMB3, remote caching off (`-Sr`)
 | **NAS3TB / WD Red 6 TB** | 28.3 MiB/s | 41.9 MiB/s | 122 IOPS (0.5 MiB/s) | 96 IOPS (0.4 MiB/s) |
 | AORUS D: Samsung NVMe (from a Wi-Fi PC) | 48.2 MiB/s | 53.6 MiB/s | 1,551 IOPS (6.1 MiB/s) | 1,304 IOPS (5.1 MiB/s) |
 
+### AORUS drives over the network (client: AP34, wired)
+
+Client: AP34 (`smbclient`, SMB3, one 3 GiB sequential stream, 4 drives tested one at a time) against temporary shares on each AORUS drive. Sequential only; `smbclient` cannot do random I/O.
+
+| AORUS drive | Network write | Network read |
+|---|---|---|
+| Y: WD30EZRS (HDD) | 93.3 MiB/s | 110.9 MiB/s |
+| Z: ST3000DM007 (HDD, SMR) | 91.8 MiB/s | 110.5 MiB/s |
+| C: Gigabyte NVMe | 94.8 MiB/s | 110.7 MiB/s |
+| D: Samsung NVMe | 96.2 MiB/s | 110.8 MiB/s |
+
+- Reads hit the gigabit limit on every drive, including the HDDs.
+- All four writes are about 92 to 96 MiB/s regardless of drive. That means the limit is the AP34 client (single `smbclient` stream on a Celeron) and Windows write caching (3 GiB goes into AORUS's 32 GB RAM), not the drives. Sustained writes larger than RAM, or random writes, will be slower on the HDDs (see the local DiskSpd table).
+
 Notes:
 - Both AP34 USB drives saturate the gigabit link, so the network, not the drive, is the limit. Use them freely as backup targets.
 - The AP34 4K random figures (about 3,000 IOPS) are limited by SMB round-trip latency, not the drives.
 - NAS3TB is CPU-bound (800 MHz): 28 to 42 MiB/s over the network against 83 to 155 MB/s locally. Random 4K is very slow (about 100 IOPS), so use it only for large sequential backups.
-- The AORUS D: network test was run from a Wi-Fi PC because no second wired Windows client exists, so the result is a Wi-Fi limit, not a drive limit.
-- Network tests on the AORUS HDDs (Y:, Z:) were not run; AORUS drives need a second wired client.
+- The AORUS D: Wi-Fi row above is a Wi-Fi limit only. Use the wired AP34 table below it for D:.
+- The tables above use AORUS as the client; AORUS's own drives were tested with AP34 as the client.
 
 ## Planning takeaways
 
