@@ -119,18 +119,20 @@ All drives, over wired gigabit SMB3, one drive at a time. The 1 Gbps ceiling is 
 | AP34 | Kingston 2 TB NVMe (USB 3) | 112.4 MiB/s | 111.0 MiB/s | 2,996 IOPS | 2,969 IOPS | AORUS, DiskSpd |
 | AP34 | Toshiba 512 GB SATA (USB 3) | 112.3 MiB/s | 110.8 MiB/s | 2,947 IOPS | 3,330 IOPS | AORUS, DiskSpd |
 | NAS6TB | WD Red 6 TB | 28.3 MiB/s | 41.9 MiB/s | 122 IOPS | 96 IOPS | AORUS, DiskSpd |
-| AORUS | Y: WD30EZRS 3 TB HDD | 93.3 MiB/s | 110.9 MiB/s | n/a | n/a | AP34, smbclient |
-| AORUS | Z: ST3000DM007 3 TB HDD (SMR) | 91.8 MiB/s | 110.5 MiB/s | n/a | n/a | AP34, smbclient |
-| AORUS | C: Gigabyte 1 TB NVMe | 94.8 MiB/s | 110.7 MiB/s | n/a | n/a | AP34, smbclient |
-| AORUS | D: Samsung 119 GB NVMe | 96.2 MiB/s | 110.8 MiB/s | n/a | n/a | AP34, smbclient |
+| AORUS | Y: WD30EZRS 3 TB HDD | 98.0 MiB/s | 99.2 MiB/s | 6,758 IOPS | 2,630 IOPS | Wired PC, DiskSpd |
+| AORUS | Z: ST3000DM007 3 TB HDD (SMR) | 67.9 MiB/s | 87.1 MiB/s | 5,263 IOPS | 3,810 IOPS | Wired PC, DiskSpd |
+| AORUS | C: Gigabyte 1 TB NVMe | 109.5 MiB/s | 101.8 MiB/s | 6,782 IOPS | 6,491 IOPS | Wired PC, DiskSpd |
+| AORUS | D: Samsung 119 GB NVMe | 96.1 MiB/s | 100.9 MiB/s | 6,341 IOPS | 6,114 IOPS | Wired PC, DiskSpd |
 
 Methods:
-- **DiskSpd rows:** DiskSpd 2.2 on AORUS (wired), remote caching off (`-Sr`), single thread, 1 MiB QD4 sequential and 4K QD8 random, 2 to 4 GB file.
-- **smbclient rows:** `smbclient` on AP34 (wired), one 3 GiB sequential stream to a temporary share on each AORUS drive. `smbclient` cannot do random I/O, so there are no 4K figures.
+- **All rows:** DiskSpd 2.2, SMB3, remote caching off (`-Sr`), single thread, 1 MiB QD4 sequential and 4K QD8 random, 4 GB file, one drive at a time.
+- **AP34 and NAS6TB rows:** client was AORUS (wired).
+- **AORUS rows:** client was a wired Windows PC (1 Gbps Ethernet; it tops out near 100 MiB/s, a little below AORUS and AP34 at 112 MiB/s).
 
 Notes:
-- Every drive except the NAS reaches the gigabit limit on reads, including the HDDs.
-- The four AORUS write results (92 to 96 MiB/s) are limited by the AP34 client (single `smbclient` stream on a Celeron) and Windows write caching (3 GiB fits in AORUS's 32 GB RAM), not by the drives. Writes larger than RAM, or random writes, will be slower on the HDDs (see the local DiskSpd table).
+- Every drive except the NAS is at or near the gigabit limit on sequential reads. Z: (SMR) is slowest on writes (68 MiB/s).
+- AORUS random 4K figures (about 2,600 to 6,800 IOPS) are far above what the HDDs can do locally (about 250 IOPS, see the AORUS local table) because the 4 GB test file is served from AORUS's 32 GB RAM cache. Treat them as network round-trip limits, not disk limits. The HDD rows show cached, not raw, random speed.
+- A cross-check from AP34 (`smbclient`, 3 GiB sequential) gave write 92 to 96 MiB/s and read 110 to 111 MiB/s on all four AORUS drives, which agrees.
 - The AP34 4K figures (about 3,000 IOPS) are limited by SMB round-trip latency, not the drives.
 - The 2 TB Kingston on a bad cable (USB 2) measured only 37 MiB/s write and 29 to 52 MiB/s read.
 - NAS6TB is CPU-bound (800 MHz): 28 to 42 MiB/s over the network against 83 to 155 MB/s locally.
@@ -153,5 +155,5 @@ The AP34 2 TB drive now runs at USB 3 (about 3 times faster than before the cabl
 - **AP34:** fio inside a temporary Terminal and SSH add-on for the eMMC. Direct access to the USB devices is blocked there, so they were tested over SMB from AORUS (DiskSpd).
 - **AORUS:** DiskSpd 2.2 over SSH, with `-Su` (unbuffered) and 25 s runs per test. The test file was removed afterwards.
 - **NAS6TB:** `dd` and `hdparm` over SSH, with `oflag=direct` / `iflag=direct` after dropping the page cache. The test file was removed afterwards.
-- **Network tests:** DiskSpd from AORUS to AP34 and NAS6TB (4 GB files on AP34, 2 GB on the NAS), and `smbclient` from AP34 to AORUS's four drives, run one target at a time using temporary SMB logins and shares. They were removed afterwards.
+- **Network tests:** DiskSpd from AORUS to AP34 and NAS6TB (4 GB files on AP34, 2 GB on the NAS), and DiskSpd from a wired PC to AORUS's four drives (4 GB). One target at a time, using temporary SMB logins and shares that were removed afterwards.
 - Drives were tested one at a time with no other benchmark running. AP34 and NAS6TB may still have had light background activity.
