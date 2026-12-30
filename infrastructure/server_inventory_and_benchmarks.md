@@ -15,7 +15,7 @@ Measured on **2026-12-30**. Serial numbers, MAC addresses and credentials are in
 
 - **Board:** small Intel Apollo Lake box (xHCI controller 8086:5aca; USB 2 root hub with 8 ports and a separate USB 3 root hub with 7 ports; Intel Bluetooth 8087:0a2a).
 - **System disk:** 64 GB eMMC (`DF4064`, `mmcblk1`), 8 partitions. About 57 GB data partition, 17 GB used. Holds the OS, HA config, add-ons, backups and `/share`.
-- **Add-ons:** ESPHome and Samba (Samba shares `/share`, which includes the two USB drives below).
+- **Add-ons:** ESPHome, Samba, Tailscale (installed, stopped) and **Terminal & SSH** (`core_ssh`, port 22, key-only login, extra packages `iperf3` and `samba-client`; used for network tests and file counts). Samba shares `/share`, which includes the two USB drives below.
 
 ### Attached USB storage
 
@@ -154,6 +154,23 @@ Notes:
 - The 2 TB Kingston on a bad cable (USB 2) measured only 37 MiB/s write and 29 to 52 MiB/s read.
 - NAS6TB is CPU-bound (800 MHz): 28 to 42 MiB/s over the network against 83 to 155 MB/s locally.
 
+### Re-test after the Proxmox migration (2026-12-30, MB/s, sequential, whole-second timing)
+
+AORUS now runs Proxmox with Samba in LXC 100 (`\\192.168.8.49`). The Windows-era AORUS rows above are history.
+
+| Test | Result |
+|---|---|
+| iperf3 AP34 to AORUS (wired) | 932 Mbit/s send, 938 Mbit/s receive (full gigabit) |
+| AP34 to Samba share on Y: (`smbclient`) | write about 102, read 64 |
+| AP34 to Samba share on Z: | write about 102, read 93 |
+| AORUS pulling from AP34 (SMB) | read 113, write 48 to 57 (limited by AP34's eMMC) |
+| Local on AORUS, Y: (WD Green) | write 88, read 91 |
+| Local on AORUS, Z: (Seagate SMR) | write 113, read 119 |
+| This PC over Wi-Fi to Samba, Y: | write 14, read 47 |
+| This PC over Wi-Fi to Samba, Z: | write 9, read 44 |
+
+The wired network is not the limit. Wi-Fi clients are the slow part, so use a wired PC for bulk copies. AP34 timings use whole seconds because its busybox `date` has no `%N`.
+
 ## Planning takeaways
 
 | Role | Best fit | Why |
@@ -237,6 +254,16 @@ Users on NAS6TB: `Administrator` (Charles), `kodi`, `Pat`. Passwords are not rec
 - The backup is mounted read-only in CT 101 at `/media/pat-backup` and uploaded as Pat with the Immich CLI (7,988 media files found, no duplicates), so the storage template organises them under `taLong`.
 - Only media files are imported. Non-media files stay only in the backup and NAS6TB until the old folder contents are wiped, which happens only after the import is verified.
 - Remaining after the import: remove the import container (it holds Pat's API key), revoke the API keys, re-run the Missing thumbnail and metadata jobs, wipe the old PaT contents, rename the on-disk folder to `Immich`.
+
+### Immich settings and users (2026-12-30)
+
+- **Storage template:** enabled, `{{y}}/{{MM}}/{{dd}}/{{filename}}`. It applies only to assets uploaded through Immich, not files copied into the share by hand. Changes apply to new assets unless the Storage Template Migration job is run.
+- **Transcoding:** VAAPI on `/dev/dri/renderD128`, hardware decoding on.
+- **Users:** `baLong` (admin) and `taLong` (Pat, not admin), each with their own storage label. Partner sharing is on both ways. Ownership follows the uploading account, not the file owner on disk.
+- **External domain:** `http://192.168.8.48:2283` (affects share links only). Remote access (for example Tailscale) is not set up yet.
+- **Left at defaults:** Public Users on (only affects the album-sharing user list), nightly database dump at 2 am keeping 14, trash 30 days, job concurrency.
+- **Phone app:** server URL `http://192.168.8.48:2283`. Backup only copies photos; nothing is deleted from the phone unless done manually. AORUS is not on 24/7, so the app queues uploads until the server is reachable.
+- **Failed jobs** (thumbnails, metadata) are not retried automatically. Run **Missing** on the job card, then clear the failed badge.
 
 ### Converting Y: and Z: from NTFS to ext4 (later, one drive at a time)
 
