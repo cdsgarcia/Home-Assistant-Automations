@@ -258,6 +258,29 @@ Users on NAS6TB: `Administrator` (Charles), `kodi`, `Pat`. Passwords are not rec
 - The old media in the live folder was wiped (everything except `.immich` and `taLong`) after the verification. The folder was renamed from `PaT` to `Immich`; CT 101 `mp1` now points at it, the Samba share path was updated, and the backup mount (`mp2`) and the `/external/pat` mount were removed.
 - 17 screensaver pictures from AP34 (`/config/www/screensaver`) were uploaded to the admin account (`baLong`).
 - Still open: revoke the admin and Pat API keys, safely unmount `/mnt/usb2t` before unplugging the 2 TB drive, and decide when to remove `PaT-backup`.
+
+#### Known failing files (Immich admin queues, 2026-12-31)
+
+These stay in the failed counters because the files themselves are damaged. Retrying does not help. All are in Pat's library (`taLong`).
+
+| File | Path | Queue | Reason |
+|---|---|---|---|
+| `20180813_205406.jpg` | `taLong/2018/08/13/` | Thumbnails | Truncated JPEG ("premature end of JPEG image") |
+| `20180813_205423.jpg` | `taLong/2018/08/13/` | Thumbnails | Truncated JPEG |
+| `20160803_133609.mp4` | `taLong/2016/10/03/` | Metadata | ffprobe error: moov atom not found (corrupt video) |
+| `20170704_144301.mp4` | `taLong/2017/08/21/` | Metadata | moov atom not found |
+| `DJI_0059.MP4` | `taLong/2021/01/02/` | Metadata | moov atom not found |
+| `20171121_092148.mp4` | `taLong/2017/11/21/` | Thumbnails | ffmpeg exit 183 (conversion failed); cause not confirmed, may be a VAAPI issue on this clip |
+
+Other failures seen earlier were transient and cleared by running **Missing**: OCR "Machine learning repository not been setup" (ML container not ready) and thumbnail "Output stream closed" (CT 101 restarted mid-job).
+
+#### Bulk uploads from CharlesFiles (2026-12-31)
+
+- 547 EXIF-dated photos and videos were uploaded (192 to the admin account from the `SGS3` folder; 355 to Pat from NEW YEAR, 100MEDIA, KONTRABIDA MAKE UP, PROJ ALINAGA, Steemit-SteemphAD and SM-N900). Each file was verified in Immich by SHA-1 checksum before the original was deleted.
+- 168 of the admin account's assets were identical (same checksum) to Pat's. After the owner confirmed they were his, the 168 copies were removed from Pat's library and the admin copies kept. A recheck found no checksum, name-and-size, or capture-time overlap between the two accounts. Immich's own duplicate finder works only within one account, so cross-account duplicates need a database query.
+- Remaining media in CharlesFiles is listed in `charlesfiles_remaining_media.md`.
+- CT 101 was resized to 10 cores and 12 GB. **Lesson:** `/tmp` inside CT 101 is memory-backed, so staging large uploads there caused an out-of-memory kill. Stage on disk (`/var/stage`) instead.
+
 ### Immich settings and users (2026-12-30)
 
 - **Storage template:** enabled, `{{y}}/{{MM}}/{{dd}}/{{filename}}`. It applies only to assets uploaded through Immich, not files copied into the share by hand. Changes apply to new assets unless the Storage Template Migration job is run.
