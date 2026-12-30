@@ -234,13 +234,13 @@ Users on NAS6TB: `Administrator` (Charles), `kodi`, `Pat`. Passwords are not rec
 - Proxmox VE 9.3 installed on the 1 TB Gigabyte NVMe (the original Windows C: disk was overwritten by mistake during install; the 119 GB Samsung is wiped and free). Free no-subscription repositories enabled, wake-on-LAN set on `nic0` (also enable it in BIOS).
 - Y: and Z: (NTFS) are mounted on the host at `/mnt/disk-y` and `/mnt/disk-z` (`ntfs3`, uid/gid 101000 = container uid/gid 1000).
 - LXC 100 `nas` (Debian 13, unprivileged, 2 cores, 1 GB RAM, starts on boot, 192.168.8.49) runs Samba 4.22 with SMB2 minimum. Y: and Z: are bind-mounted at `/srv/disk-y` and `/srv/disk-z`. All files are accessed as the container user `nasdata`; Samba users `administrator`, `kodi`, `pat` use the NAS6TB password hashes.
-- Shares match the NAS6TB table above. `CharlesFiles`, `TorrentFiles`, `FancyPictures`, `LittleTortle`, `Immich` (renamed from `PaT`; the folder on disk is still `PaT`), `Videos` and `Public` are on Z:. `PCGames` and `NSwitch` (originally inside `CharlesFiles`) are separate shares on Y:. `Public` requires a login (no guest).
+- Shares match the NAS6TB table above. `CharlesFiles`, `TorrentFiles`, `FancyPictures`, `LittleTortle`, `Immich` (renamed from `PaT`; the folder on disk is now `Immich` too), `Videos` and `Public` are on Z:. `PCGames` and `NSwitch` (originally inside `CharlesFiles`) are separate shares on Y:. `Public` requires a login (no guest).
 
 ### Immich, Jellyfin and power tuning (Proxmox, 2026-12-30)
 
 - **LXC 101 `apps`** (Debian 13, unprivileged with nesting, 4 cores, 8 GB RAM, 120 GB thin disk on the NVMe pool, starts on boot, 192.168.8.48). Docker with:
   - **Immich** at `http://192.168.8.48:2283` (server, machine learning, Redis, PostgreSQL). Library, database and thumbnails are on the NVMe-backed container disk under `/opt/immich` (`library`, `postgres`). The DB password is generated and kept only in `/opt/immich/.env` inside the container.
-  - **Immich storage:** the `PaT` share (Z:, `/mnt/disk-z/balong-NAS6TB/PaT`) is bind-mounted writable at `/media/pat` and used as Immich's `library` folder (`/data/library`), so phone uploads land on the HDD and are visible through `\\192.168.8.49\Immich`. Storage template `{{y}}/{{MM}}/{{dd}}/{{filename}}`; storage labels `taLong` (Pat) and `baLong` (admin), so uploads land in `taLong\YYYY\MM\DD`. Thumbnails, encoded video, profile pictures, backups and the database stay on the NVMe. The `immich-server` container runs as uid 1000 (the NTFS mount owner). The same folder is also mounted read-only at `/external/pat` for an external library of the existing photos; exclude the Immich-managed folder from that library to avoid duplicates.
+  - **Immich storage:** the `Immich` share (Z:, `/mnt/disk-z/balong-NAS6TB/Immich`) is bind-mounted writable at `/media/immich` (CT 101 `mp1`) and used as Immich's `library` folder (`/data/library`), so phone uploads land on the HDD and are visible through `\\192.168.8.49\Immich`. Storage template `{{y}}/{{MM}}/{{dd}}/{{filename}}`; storage labels `taLong` (Pat) and `baLong` (admin), so uploads land in `taLong\YYYY\MM\DD`. Thumbnails, encoded video, profile pictures, backups and the database stay on the NVMe. The `immich-server` container runs as uid 1000 (the NTFS mount owner). There is no external library; the old read-only `/external/pat` mount was removed.
   - **Jellyfin** at `http://192.168.8.48:8096`. Config and cache in `/opt/jellyfin`. The NAS `Videos` share is mounted read-only at `/media/videos`.
   - The Ryzen iGPU (`/dev/dri/renderD128`, VA-API via `radeonsi`) is passed into the container for hardware transcoding. In Jellyfin enable VAAPI under Dashboard > Playback; in Immich enable hardware transcoding in Administration > Video Transcoding.
   - First login creates the admin account (the first user to register).
@@ -248,13 +248,16 @@ Users on NAS6TB: `Administrator` (Charles), `kodi`, `Pat`. Passwords are not rec
 - The Windows 11 VM was postponed. The VirtIO driver ISO is already in `local:iso/virtio-win.iso`.
 - **IP note:** the router's DHCP pool is 192.168.8.50 to 192.168.8.99, so 192.168.8.51, .59 and .60 are inside it. Reserve them in the router later, or move to addresses outside the pool.
 
-### PaT re-import through Immich (2026-12-30)
+### PaT re-import through Immich (2026-12-30 to 31) - completed
 
-- The existing PaT photos (8,196 files, 320 GiB) were copied to the 2 TB USB drive at `/mnt/usb2t/PaT-backup` (rsync, verified identical). The NAS6TB original `\\192.168.8.50\PaT` also has 8,196 files.
-- The backup is mounted read-only in CT 101 at `/media/pat-backup` and uploaded as Pat with the Immich CLI (7,988 media files found, no duplicates), so the storage template organises them under `taLong`.
-- Only media files are imported. Non-media files stay only in the backup and NAS6TB until the old folder contents are wiped, which happens only after the import is verified.
-- Remaining after the import: remove the import container (it holds Pat's API key), revoke the API keys, re-run the Missing thumbnail and metadata jobs, wipe the old PaT contents, rename the on-disk folder to `Immich`.
-
+- The old PaT photos (8,196 files, 320 GiB) were copied to the 2 TB USB drive at `/mnt/usb2t/PaT-backup` (rsync, verified identical). The NAS6TB original `\\192.168.8.50\PaT` also has 8,196 files.
+- They were uploaded as Pat with the Immich CLI (7,988 media files, 208 non-media), so the storage template organised them under `taLong\YYYY\MM\DD`: **7,863 files**. About 125 files were identical duplicates and were skipped by checksum (all 79 unmatched-by-name files were confirmed by SHA-1 to exist in Immich). 8,196 = 7,863 + 125 + 208.
+- **Lesson:** the first run filled CT 101's 120 GB root disk. Immich stages every upload on the NVMe (`/opt/immich/library/upload`) and a storage-template job moves it to the HDD later, so a fast import outruns the move on SMR Z:. Fixes: the root disk was grown to 220 GB, the import was re-run with `--concurrency 1`, and one asset database path was corrected by hand. For future bulk imports, size the root disk for the staging area or throttle the CLI.
+- Failed jobs are not retried automatically. After clearing the failed counters and re-running Missing, only a handful of real failures remained (about 2 thumbnails and 3 metadata).
+- The 208 non-media files were moved to `_NON-MEDIA` in both copies, then removed from the live folder. They remain in `PaT-backup\_NON-MEDIA` and on NAS6TB.
+- The old media in the live folder was wiped (everything except `.immich` and `taLong`) after the verification. The folder was renamed from `PaT` to `Immich`; CT 101 `mp1` now points at it, the Samba share path was updated, and the backup mount (`mp2`) and the `/external/pat` mount were removed.
+- 17 screensaver pictures from AP34 (`/config/www/screensaver`) were uploaded to the admin account (`baLong`).
+- Still open: revoke the admin and Pat API keys, safely unmount `/mnt/usb2t` before unplugging the 2 TB drive, and decide when to remove `PaT-backup`.
 ### Immich settings and users (2026-12-30)
 
 - **Storage template:** enabled, `{{y}}/{{MM}}/{{dd}}/{{filename}}`. It applies only to assets uploaded through Immich, not files copied into the share by hand. Changes apply to new assets unless the Storage Template Migration job is run.
