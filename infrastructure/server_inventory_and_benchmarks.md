@@ -168,7 +168,8 @@ All three machines are on the EcoFlow, which acts as a UPS.
 - **Hibernation is off**, so Fast Startup is not active and NTFS volumes are shut down cleanly (Linux can mount Y: and Z: read/write).
 - **Disk usage:** Y: 698 GB free of 2,795 GB, Z: 862 GB free of 2,795 GB. About 4 TB of the 5.6 TB is used, mostly the NAS6TB copy.
 - **Current backup:** `balong-NAS3TB_Backup.bat` (in OneDrive), run by hand over RDP, uses `robocopy /MIR /R:0 /W:0`. It does both directions: AORUS user data (OneDrive, documents, games, LaunchBox) to the NAS `CharlesFiles` share, and NAS shares (`CharlesFiles`, `FancyPictures`, `LittleTortle`, `PaT`, `Public`, `TorrentFiles\torrents-Backup`, `Videos`) to Z:, with `PCGames` and `NSwitch` to Y:. `/MIR` deletes files at the destination that are missing at the source, so reversing the direction needs care.
-- **NAS6TB SMB:** Samba 3.6.5 supports SMB1 and SMB2 only. The Windows SMB1 client is disabled on AORUS and robocopy and the benchmarks still work, so it negotiates SMB 2.0. On Linux use `mount -t cifs -o vers=2.0`.
+- **NAS6TB SMB:** verified on the NAS (Samba 3.6.5, `/etc/samba/smb-global.conf`): `max protocol = SMB2`, `min protocol = CORE`, NTLMv2, no signing. So it serves SMB 2.0 (not SMB1 only), which is why Windows with the SMB1 client disabled works. On Linux use `mount -t cifs -o vers=2.0`.
+- **NAS6TB data (2026-12-30):** 4.0 TB used of 5.5 TB. Shares: `CharlesFiles` 2.5 TB, `Videos` 1.2 TB, `PaT` 320 GB, `TorrentFiles` 34 GB, `FancyPictures` 7.6 GB, `LittleTortle` 4.8 GB, `Public` empty. This is mirrored to Y: and Z: on AORUS (about 4 TB used of 5.6 TB), so there are two copies today.
 
 ### Proposed layout
 
@@ -179,6 +180,15 @@ All three machines are on the EcoFlow, which acts as a UPS.
 - **Backup to NAS6TB:** rsync over a CIFS mount (SMB 2.0) from a cron or HA-triggered job, with `--dry-run` and a `--delete` limit first. Snapshots or a retention folder protect against accidental deletion. NAS6TB write speed (28 MiB/s) means the first full copy of about 4 TB takes days. Incrementals are quick.
 - **HA flow (later):** wake AORUS (WoL), smart plug on for NAS6TB, wait for ping, run backup, SSH shutdown NAS6TB, wait for ping loss, plug off, shut down AORUS. Gate it on battery SOC (for example above 90%) to fit the solar automations.
 - A cache NVMe for the NAS gives little at gigabit (the HDDs already reach about 100 MiB/s and 32 GB RAM caches reads). A 2.5 GbE switch and NIC on NAS6TB's side would help more, but NAS6TB only has 1 GbE.
+
+### Future apps: Immich and Jellyfin (reason for choosing Proxmox)
+
+- Run each in its own LXC or VM (Docker inside). Isolation and snapshots make upgrades and rollbacks safe.
+- **Jellyfin:** pass the 5600G iGPU (`/dev/dri`, VAAPI) into the container for hardware transcoding. No GPU card needed.
+- **Immich:** keep the PostgreSQL database, thumbnails and machine-learning cache on **NVMe**, never on the HDDs or a network share. Only the original photo library lives on the HDDs. D: (119 GB) is enough for Proxmox plus small containers. For the Immich database and thumbnails, shrink C: (670 GB free of 800 GB) to free NVMe space for Proxmox LVM-thin.
+- **Libraries:** photos, videos, movies and TV shows live on Y: and Z:. Containers need ext4 or XFS for correct ownership and permissions. NTFS (`ntfs3`) mounts are acceptable at first but awkward with unprivileged LXCs. Convert one drive at a time, using NAS6TB as the source of truth, and replace Y: (read errors) first.
+- **Power conflict:** Immich and Jellyfin need AORUS on while anyone uses them. Either keep it on during the day (measure idle watts, enable HDD spindown) or add a wake-on-LAN button in HA.
+- Immich and Jellyfin are not backups. NAS6TB remains the backup copy.
 
 ### Switching between Proxmox and Windows (one-time boot)
 
