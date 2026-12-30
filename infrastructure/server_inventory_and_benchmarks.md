@@ -181,6 +181,15 @@ All three machines are on the EcoFlow, which acts as a UPS.
 - **HA flow (later):** wake AORUS (WoL), smart plug on for NAS6TB, wait for ping, run backup, SSH shutdown NAS6TB, wait for ping loss, plug off, shut down AORUS. Gate it on battery SOC (for example above 90%) to fit the solar automations.
 - A cache NVMe for the NAS gives little at gigabit (the HDDs already reach about 100 MiB/s and 32 GB RAM caches reads). A 2.5 GbE switch and NIC on NAS6TB's side would help more, but NAS6TB only has 1 GbE.
 
+### Converting Y: and Z: from NTFS to ext4 (later, one drive at a time)
+
+Do not do this during the Proxmox install. Y: and Z: hold the second copy of the NAS6TB data, so wiping one leaves NAS6TB as the only copy until the data is back.
+
+1. Install Proxmox and mount Y: and Z: as NTFS. Confirm Samba, rsync backups to NAS6TB, wake and shutdown all work.
+2. Verify each drive against NAS6TB (`rsync --dry-run --checksum`).
+3. Convert **Y: first** (old WD Green, read errors): reformat to ext4, copy its share back from NAS6TB (about 14 to 20 hours for 2 TB at 28 to 42 MiB/s), verify again, then repeat for Z:.
+4. To reduce the single-copy window, replace Y: with a new drive, or hold the most important shares on the AP34 2 TB drive temporarily.
+
 ### Future apps: Immich and Jellyfin (reason for choosing Proxmox)
 
 - Run each in its own LXC or VM (Docker inside). Isolation and snapshots make upgrades and rollbacks safe.
