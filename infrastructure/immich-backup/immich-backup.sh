@@ -68,7 +68,7 @@ do_status() {
   if busy; then
     running=true
     STATE=running
-    pct=$(tail -c 400 "$LOG" /root/immich_backup_first.log 2>/dev/null | tr '\r' '\n' | grep -o '[0-9]\+%' | tail -1)
+    pct=$(tail -c 400 "$LOG" 2>/dev/null | tr '\r' '\n' | grep -o '[0-9]\+%' | tail -1)
     progress=${pct%\%}
   elif [ "$STATE" = running ]; then
     STATE=idle
@@ -80,7 +80,7 @@ do_status() {
 
 do_start() {
   if busy; then echo "already running"; exit 0; fi
-  nohup setsid "$SELF" run >/dev/null 2>&1 < /dev/null &
+  env -u SSH_ORIGINAL_COMMAND nohup setsid "$SELF" run >/dev/null 2>&1 < /dev/null &
   echo "started"
 }
 
