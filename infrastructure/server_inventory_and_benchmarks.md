@@ -278,7 +278,7 @@ Other failures seen earlier were transient and cleared by running **Missing**: O
 
 - 547 EXIF-dated photos and videos were uploaded (192 to the admin account from the `SGS3` folder; 355 to Pat from NEW YEAR, 100MEDIA, KONTRABIDA MAKE UP, PROJ ALINAGA, Steemit-SteemphAD and SM-N900). Each file was verified in Immich by SHA-1 checksum before the original was deleted.
 - 168 of the admin account's assets were identical (same checksum) to Pat's. After the owner confirmed they were his, the 168 copies were removed from Pat's library and the admin copies kept. A recheck found no checksum, name-and-size, or capture-time overlap between the two accounts. Immich's own duplicate finder works only within one account, so cross-account duplicates need a database query.
-- Remaining media in CharlesFiles is listed in `charlesfiles_remaining_media.md`.
+- A scan of the remaining media in CharlesFiles was kept outside the repo.
 - CT 101 was resized to 10 cores and 12 GB. **Lesson:** `/tmp` inside CT 101 is memory-backed, so staging large uploads there caused an out-of-memory kill. Stage on disk (`/var/stage`) instead.
 
 ### Immich settings and users (2026-12-30)
