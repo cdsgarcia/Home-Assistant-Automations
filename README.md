@@ -210,6 +210,16 @@ On every HA start, calls `jbd_config.debug_log_start` so the BMS_BLE / aiobmsble
 #### [`CYD-E713B0 Crash Alert`](automations/cyd_e713b0_crash_alert.yaml)
 Sends a mobile notification when the CYD-E713B0 device resets due to a real fault. Filters out routine reboots (OTA, API, power-on) and only alerts on: `panic`, `exception`, `brownout`, `watchdog`, `fault`, `glitch`, `lock up`, or `efuse error`.
 
+### 💾 Immich Backup (AORUS → NAS6TB)
+
+The backup runs on AORUS ([`immich-backup.sh`](infrastructure/immich-backup/immich-backup.sh)); HA starts it and monitors it over SSH. Entities live in [`packages/immich_backup.yaml`](packages/immich_backup.yaml): `sensor.immich_backup` (idle/running), progress, last success, last result, last copied (GB), last duration, plus `binary_sensor.aorus_online`, `binary_sensor.nas6tb_online` and `binary_sensor.immich_backup_overdue`.
+
+#### [`Immich Backup - Auto Start`](automations/immich_backup_auto_start.yaml)
+Starts the backup when AORUS and NAS6TB are both online, the backup is idle, and the last successful backup is more than 3 days old. Checked on every state change and every 15 minutes.
+
+#### [`Immich Backup - Failure Alert`](automations/immich_backup_failure_alert.yaml)
+Creates a persistent notification each time a run ends with a failure.
+
 ---
 
 ## Tools

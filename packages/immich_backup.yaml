@@ -1,0 +1,81 @@
+## Immich backup monitoring (AORUS -> NAS6TB)
+## The backup itself runs on AORUS (infrastructure/immich-backup/immich-backup.sh).
+## HA starts it and reads its status over SSH using a key that is restricted
+## to that script (only "status" and "start" are allowed).
+
+shell_command:
+  immich_backup_start: >-
+    ssh -i /config/.ssh/aorus_backup -o UserKnownHostsFile=/config/.ssh/known_hosts
+    -o BatchMode=yes -o ConnectTimeout=10 root@192.168.8.51 start
+
+command_line:
+  - sensor:
+      name: Immich Backup
+      unique_id: immich_backup_status
+      command: >-
+        ssh -i /config/.ssh/aorus_backup -o UserKnownHostsFile=/config/.ssh/known_hosts
+        -o BatchMode=yes -o ConnectTimeout=10 root@192.168.8.51 status
+      scan_interval: 120
+      command_timeout: 25
+      value_template: "{{ value_json.state }}"
+      json_attributes:
+        - running
+        - nas_up
+        - progress
+        - started
+        - finished
+        - last_success
+        - result
+        - message
+        - files
+        - bytes
+        - duration
+
+template:
+  - sensor:
+      - name: Immich Backup Last Success
+        unique_id: immich_backup_last_success
+        device_class: timestamp
+        availability: "{{ state_attr('sensor.immich_backup', 'last_success') | int(0) > 0 }}"
+        state: >
+          {{ (state_attr('sensor.immich_backup', 'last_success') | int(0) | timestamp_utc ~ '+00:00') | as_datetime }}
+      - name: Immich Backup Progress
+        unique_id: immich_backup_progress
+        unit_of_measurement: "%"
+        availability: "{{ is_state('sensor.immich_backup', 'running') }}"
+        state: "{{ state_attr('sensor.immich_backup', 'progress') | int(0) }}"
+      - name: Immich Backup Last Result
+        unique_id: immich_backup_last_result
+        state: >
+          {% set r = state_attr('sensor.immich_backup', 'result') %}
+          {{ r if r not in [none, ''] else 'unknown' }}
+        attributes:
+          message: "{{ state_attr('sensor.immich_backup', 'message') }}"
+      - name: Immich Backup Last Copied
+        unique_id: immich_backup_last_copied
+        unit_of_measurement: GB
+        state_class: measurement
+        availability: "{{ state_attr('sensor.immich_backup', 'finished') | int(0) > 0 }}"
+        state: "{{ (state_attr('sensor.immich_backup', 'bytes') | float(0) / 1073741824) | round(2) }}"
+        attributes:
+          files: "{{ state_attr('sensor.immich_backup', 'files') }}"
+      - name: Immich Backup Last Duration
+        unique_id: immich_backup_last_duration
+        unit_of_measurement: min
+        availability: "{{ state_attr('sensor.immich_backup', 'finished') | int(0) > 0 }}"
+        state: "{{ (state_attr('sensor.immich_backup', 'duration') | float(0) / 60) | round(1) }}"
+  - binary_sensor:
+      - name: AORUS Online
+        unique_id: aorus_online
+        device_class: connectivity
+        state: "{{ states('sensor.immich_backup') not in ['unknown', 'unavailable'] }}"
+      - name: NAS6TB Online
+        unique_id: nas6tb_online
+        device_class: connectivity
+        availability: "{{ states('sensor.immich_backup') not in ['unknown', 'unavailable'] }}"
+        state: "{{ state_attr('sensor.immich_backup', 'nas_up') == true }}"
+      - name: Immich Backup Overdue
+        unique_id: immich_backup_overdue
+        device_class: problem
+        state: >
+          {{ (as_timestamp(now()) - state_attr('sensor.immich_backup', 'last_success') | int(0)) > 3 * 86400 }}

@@ -822,3 +822,54 @@
       path: /config/bms_logs
       keep_days: 28
   mode: single
+- id: '1788170400001'
+  alias: Immich Backup - Auto Start
+  description: Start the Immich backup on AORUS when AORUS and NAS6TB are both up and the last successful backup is more than 3 days old.
+  triggers:
+  - trigger: state
+    entity_id:
+    - binary_sensor.aorus_online
+    - binary_sensor.nas6tb_online
+    - binary_sensor.immich_backup_overdue
+    to: 'on'
+  - trigger: time_pattern
+    minutes: /15
+  conditions:
+  - condition: state
+    entity_id: binary_sensor.aorus_online
+    state: 'on'
+  - condition: state
+    entity_id: binary_sensor.nas6tb_online
+    state: 'on'
+  - condition: state
+    entity_id: binary_sensor.immich_backup_overdue
+    state: 'on'
+  - condition: state
+    entity_id: sensor.immich_backup
+    state: idle
+  actions:
+  - action: shell_command.immich_backup_start
+  - delay: 5
+  - action: homeassistant.update_entity
+    target:
+      entity_id: sensor.immich_backup
+  mode: single
+- id: '1788170400002'
+  alias: Immich Backup - Failure Alert
+  description: Raise a notification each time an Immich backup run ends with a failure.
+  triggers:
+  - trigger: state
+    entity_id: sensor.immich_backup
+    attribute: finished
+  conditions:
+  - condition: state
+    entity_id: sensor.immich_backup
+    attribute: result
+    state: failed
+  actions:
+  - action: persistent_notification.create
+    data:
+      title: Immich backup failed
+      message: "{{ state_attr('sensor.immich_backup', 'message') }}"
+      notification_id: immich_backup_failed
+  mode: single

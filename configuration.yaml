@@ -161,3 +161,7 @@ jbd_config:
     - name: S2
       address: AA:C2:37:01:E0:7F
       esup_address: 3
+
+homeassistant:
+  packages:
+    immich_backup: !include packages/immich_backup.yaml
