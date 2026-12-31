@@ -212,7 +212,7 @@ Sends a mobile notification when the CYD-E713B0 device resets due to a real faul
 
 ### 💾 Immich Backup (AORUS → NAS6TB)
 
-The backup runs on AORUS ([`immich-backup.sh`](infrastructure/immich-backup/immich-backup.sh)); HA starts it and monitors it over SSH. Entities live in [`packages/immich_backup.yaml`](packages/immich_backup.yaml): `sensor.immich_backup` (idle/running), progress, last success, last result, last copied (GB), last duration, plus `binary_sensor.aorus_online`, `binary_sensor.nas6tb_online` and `binary_sensor.immich_backup_overdue`.
+The backup runs on AORUS ([`immich-backup.sh`](infrastructure/immich-backup/immich-backup.sh)); HA starts it and monitors it over SSH. Each run takes a fresh Immich database dump first, then rsyncs the photos to NAS6TB. Entities live in [`packages/immich_backup.yaml`](packages/immich_backup.yaml): `sensor.immich_backup` (idle/running), progress, last success, last result, last copied (GB), last duration, plus `binary_sensor.aorus_online`, `binary_sensor.nas6tb_online` and `binary_sensor.immich_backup_overdue`.
 
 #### [`Immich Backup - Auto Start`](automations/immich_backup_auto_start.yaml)
 Starts the backup when AORUS and NAS6TB are both online, the backup is idle, and the last successful backup is more than 3 days old. Checked on every state change and every 15 minutes.

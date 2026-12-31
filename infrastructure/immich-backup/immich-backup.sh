@@ -8,7 +8,7 @@
 #
 #   status -> JSON for HA sensors (state, last_success, progress, nas_up ...)
 #   start  -> launch a background run
-#   run    -> do the backup (rsync photos + copy Immich DB dumps)
+#   run    -> do the backup (fresh Immich DB dump, then rsync photos)
 #
 # One-way copy, nothing is ever deleted on the NAS.
 # The NAS credentials are read from /root/.nas6tb_smb (root only, not in the repo).
@@ -111,6 +111,18 @@ do_run() {
     mounted_here=1
   fi
 
+  # Fresh database dump first (users, albums, faces, metadata); Immich's own schedule is off
+  local dump="$MNT/_db-backups/immich-db-backup-$(date +%Y%m%dT%H%M%S).sql.gz"
+  mkdir -p "$MNT/_db-backups"
+  if ! { pct exec 101 -- docker exec immich_postgres pg_dumpall --clean --if-exists --username=postgres 2>>"$LOG" \
+         | gzip > "$dump.tmp"; [ "${PIPESTATUS[0]}" -eq 0 ] && gzip -t "$dump.tmp" 2>>"$LOG"; }; then
+    rm -f "$dump.tmp"
+    [ $mounted_here -eq 1 ] && umount "$MNT"
+    finish failed "database dump failed"; exit 1
+  fi
+  mv "$dump.tmp" "$dump"
+  ls -1t "$MNT"/_db-backups/immich-db-backup-*.sql.gz | tail -n +15 | xargs -r rm -f # keep the newest 14
+
   rsync -rt --no-perms --no-owner --no-group --modify-window=2 --partial \
     --exclude=/_db-backups --info=stats2,progress2 "$SRC/" "$MNT/" >>"$LOG" 2>&1
   local rc=$?
@@ -121,14 +133,6 @@ do_run() {
   if [ $rc -ne 0 ] && [ $rc -ne 24 ]; then
     [ $mounted_here -eq 1 ] && umount "$MNT"
     finish failed "rsync exit code $rc"; exit 1
-  fi
-
-  # Immich's own nightly database dumps (users, albums, faces, metadata)
-  mkdir -p "$MNT/_db-backups"
-  if ! pct exec 101 -- docker exec immich_server tar -C /data/backups -cf - . 2>>"$LOG" \
-       | tar -C "$MNT/_db-backups" -xf - --no-same-owner --no-same-permissions 2>>"$LOG"; then
-    [ $mounted_here -eq 1 ] && umount "$MNT"
-    finish failed "database dump copy failed"; exit 1
   fi
 
   [ $mounted_here -eq 1 ] && umount "$MNT"
