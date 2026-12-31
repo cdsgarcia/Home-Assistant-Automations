@@ -261,7 +261,7 @@ Users on NAS6TB: `Administrator` (Charles), `kodi`, `Pat`. Passwords are not rec
 
 #### Known failing files (Immich admin queues, 2026-12-31)
 
-These stay in the failed counters because the files themselves are damaged. Retrying does not help. All are in Pat's library (`taLong`).
+**Resolved:** the files themselves were damaged. Five had byte-identical copies (SHA-1) on NAS6TB `PaT` and the 2 TB backup, so re-uploading could not help; the sixth had no other copy. As the owner authorised, all six were deleted from Immich, `PaT-backup` and NAS6TB `PaT`. The healthy 2.99 GB `DJI_0059.MP4` (`taLong/2020/06/18`) was kept. NAS6TB only speaks SMB 2.0, so it is reachable from AORUS (`mount -t cifs ... vers=2.0`) but not from the Windows PC. The failed counters still need an admin-key `clear-failed`.
 
 | File | Path | Queue | Reason |
 |---|---|---|---|
