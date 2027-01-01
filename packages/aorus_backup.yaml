@@ -1,4 +1,4 @@
-## AORUS backup monitoring (AORUS -> NAS6TB: Immich, Videos, CharlesFiles, LittleTortle)
+## AORUS backup monitoring (AORUS -> NAS6TB: Immich, Videos, CharlesFiles, LittleTortle, NSwitch, PCGames)
 ## The backup itself runs on AORUS (infrastructure/aorus-backup/aorus-backup.sh).
 ## HA starts it and reads its status over SSH using a key that is restricted
 ## to that script (status/start and backup-guarded AORUS/NAS6TB shutdown only).

@@ -8,8 +8,10 @@ One-way backup from AORUS (`192.168.8.51`) to NAS6TB (`192.168.8.50`), started a
 |---|---|
 | `Immich` (plus a fresh database dump) | `/mnt/disk-z/balong-NAS6TB/Immich` |
 | `Videos` | `/mnt/disk-z/balong-NAS6TB/Videos` |
-| `CharlesFiles` | `/mnt/disk-z/balong-NAS6TB/CharlesFiles` merged with `/mnt/disk-y/balong-NAS6TB/CharlesFiles` (`NSwitch`, `PCGames`) |
+| `CharlesFiles` | `/mnt/disk-z/balong-NAS6TB/CharlesFiles` |
 | `LittleTortle` | `/mnt/disk-z/balong-NAS6TB/LittleTortle` |
+| `NSwitch` | `/mnt/disk-y/balong-NAS6TB/CharlesFiles/NSwitch` |
+| `PCGames` | `/mnt/disk-y/balong-NAS6TB/CharlesFiles/PCGames` |
 
 `TorrentFiles` is not backed up. One run processes the shares one after another; a failed share does not stop the others, but the run is reported as failed.
 

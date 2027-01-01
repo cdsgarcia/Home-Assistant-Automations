@@ -14,7 +14,7 @@
 # Source-deleted files are retained on NAS6TB for 28 days; replaced files are not versioned.
 # The NAS credentials are read from /root/.nas6tb_smb (root only, not in the repo).
 
-SHARES=(Immich Videos CharlesFiles LittleTortle)
+SHARES=(Immich Videos CharlesFiles LittleTortle NSwitch PCGames)
 DISK_Z=/mnt/disk-z
 DISK_Y=/mnt/disk-y
 NAS_IP=192.168.8.50
@@ -119,13 +119,14 @@ finish() { # result message
 }
 
 share_config() { # share -> SOURCES (merged into the share) and REQUIRED (must be non-empty)
-  local z=$DISK_Z/balong-NAS6TB/$1 y=$DISK_Y/balong-NAS6TB/$1
+  local z=$DISK_Z/balong-NAS6TB/$1
   case "$1" in
     Immich)       SOURCES=("$z"); REQUIRED=("$z/baLong" "$z/taLong") ;;
     Videos)       SOURCES=("$z"); REQUIRED=("$z/Movies" "$z/TV shows") ;;
-    # NSwitch and PCGames live on disk-y, everything else in CharlesFiles on disk-z
-    CharlesFiles) SOURCES=("$z" "$y"); REQUIRED=("$z/Backup" "$y/NSwitch" "$y/PCGames") ;;
+    CharlesFiles) SOURCES=("$z"); REQUIRED=("$z/Backup") ;;
     LittleTortle) SOURCES=("$z"); REQUIRED=("$z") ;;
+    # Own shares on both hosts; on the AORUS disk they still sit under CharlesFiles
+    NSwitch|PCGames) SOURCES=("$DISK_Y/balong-NAS6TB/CharlesFiles/$1"); REQUIRED=("${SOURCES[@]}") ;;
   esac
 }
 

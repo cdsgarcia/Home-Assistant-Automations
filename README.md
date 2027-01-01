@@ -215,7 +215,7 @@ Sends a mobile notification when the CYD-E713B0 device resets due to a real faul
 
 ### 💾 AORUS Backup (AORUS → NAS6TB)
 
-The backup runs on AORUS ([`aorus-backup.sh`](infrastructure/aorus-backup/aorus-backup.sh)); HA starts it and monitors it over SSH. One run mirrors the Immich (with a fresh database dump), Videos, CharlesFiles and LittleTortle shares to NAS6TB. Entities live in [`packages/aorus_backup.yaml`](packages/aorus_backup.yaml): `sensor.aorus_backup` (idle/running), progress, last success, last result, last copied (GB), last duration, plus `binary_sensor.aorus_online`, `binary_sensor.nas6tb_online` and `binary_sensor.aorus_backup_overdue`. See the [design notes](infrastructure/aorus_backup_ha_entities_and_automations.md).
+The backup runs on AORUS ([`aorus-backup.sh`](infrastructure/aorus-backup/aorus-backup.sh)); HA starts it and monitors it over SSH. One run mirrors the Immich (with a fresh database dump), Videos, CharlesFiles, LittleTortle, NSwitch and PCGames shares to NAS6TB. Entities live in [`packages/aorus_backup.yaml`](packages/aorus_backup.yaml): `sensor.aorus_backup` (idle/running), progress, last success, last result, last copied (GB), last duration, plus `binary_sensor.aorus_online`, `binary_sensor.nas6tb_online` and `binary_sensor.aorus_backup_overdue`. See the [design notes](infrastructure/aorus_backup_ha_entities_and_automations.md).
 
 #### [`AORUS Backup - Auto Start`](automations/aorus_backup_auto_start.yaml)
 Starts the backup when AORUS and NAS6TB are both online, the backup is idle, and the last successful backup is more than 3 days old. Checked when AORUS or NAS6TB comes online, when the backup becomes overdue, and every 15 minutes. NAS6TB is switched on by hand.
