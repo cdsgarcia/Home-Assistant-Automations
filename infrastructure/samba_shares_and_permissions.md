@@ -11,7 +11,6 @@ Current reference for Samba in LXC 100 (`nas`) on AORUS. The server is
 | `CharlesFiles` | `administrator` | Read/write |
 | `PCGames` | `administrator` | Read/write |
 | `NSwitch` | `administrator` | Read/write |
-| `TorrentFiles` | `administrator` | Read/write |
 | `LittleTortle` | `administrator`, `pat` | Read/write |
 | `Immich` | `administrator`, `pat` | Read/write |
 | `Videos` | `administrator`, `pat`, `X75H` | `administrator` and `pat`: read/write; `X75H`: read-only |
@@ -125,3 +124,40 @@ new share is available to Windows clients at:
 
 Reconnect an SMB client after changing its permissions so the new access
 rules are applied to its session.
+
+## Remove a share
+
+Removing a Samba share means removing its section from `smb.conf`; it does not
+delete the folder or its data. First check for clients using the share:
+
+```sh
+pct exec 100 -- smbstatus --shares
+pct exec 100 -- smbstatus --locks
+```
+
+Back up the configuration, then edit it inside LXC 100 and remove only the
+complete section for that share, from `[ShareName]` up to (but not including)
+the next section header:
+
+```sh
+pct exec 100 -- sh -c 'cp -a /etc/samba/smb.conf "/etc/samba/smb.conf.bak-$(date +%Y%m%d-%H%M%S)"'
+pct exec 100 -- nano /etc/samba/smb.conf
+```
+
+Validate the configuration and reload it without restarting Samba or
+interrupting clients connected to other shares:
+
+```sh
+pct exec 100 -- testparm -s
+pct exec 100 -- smbcontrol all reload-config
+pct exec 100 -- smbcontrol smbd close-share ShareName
+pct exec 100 -- testparm -s | grep -F '[ShareName]'
+```
+
+The final command should print nothing if the section was removed. Existing
+clients may retain open handles after the reload. `close-share` asks Samba to
+close connections to this share without disconnecting clients from other
+shares. Check `smbstatus` again; if a client still appears, have it close the
+share and reconnect. Avoid restarting Samba just to clear one share, since that
+would interrupt every share. Remove the underlying folder separately only if
+you also intend to delete its data.

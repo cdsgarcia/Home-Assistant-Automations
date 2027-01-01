@@ -234,7 +234,7 @@ Users on NAS6TB: `Administrator` (Charles), `kodi`, `Pat`. Passwords are not rec
 - Proxmox VE 9.3 installed on the 1 TB Gigabyte NVMe (the original Windows C: disk was overwritten by mistake during install; the 119 GB Samsung is wiped and free). Free no-subscription repositories enabled, wake-on-LAN set on `nic0` (also enable it in BIOS).
 - Y: and Z: (NTFS) are mounted on the host at `/mnt/disk-y` and `/mnt/disk-z` (`ntfs3`, uid/gid 101000 = container uid/gid 1000).
 - LXC 100 `nas` (Debian 13, unprivileged, 2 cores, 1 GB RAM, starts on boot, 192.168.8.49) runs Samba 4.22 with SMB2 minimum. Y: and Z: are bind-mounted at `/srv/disk-y` and `/srv/disk-z`. All files are accessed as the container user `nasdata`; Samba users `administrator` and `pat` use the NAS6TB password hashes; `kodi` was later renamed `X75H` (see [Samba reference](samba_shares_and_permissions.md)).
-- Shares match the NAS6TB table above except as noted below. `CharlesFiles`, `TorrentFiles`, `LittleTortle`, `Immich` (renamed from `PaT`; the folder on disk is now `Immich` too) and `Videos` are on Z:. `PCGames` and `NSwitch` (originally inside `CharlesFiles`) are separate shares on Y:. `FancyPictures` and `Public` are not shared.
+- `CharlesFiles`, `LittleTortle`, `Immich` (renamed from `PaT`; the folder on disk is now `Immich` too) and `Videos` are on Z:. `PCGames` and `NSwitch` (originally inside `CharlesFiles`) are separate shares on Y:. The AORUS `TorrentFiles` share was removed on 2027-01-01; the NAS6TB `TorrentFiles` share is separate. `FancyPictures` and `Public` are not shared.
 
 ### Immich, Jellyfin and power tuning (Proxmox, 2026-12-30)
 
