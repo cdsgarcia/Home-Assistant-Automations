@@ -111,3 +111,9 @@ Synced from the live `automations.yaml`. The A/C stays on only when the battery 
 | 11:00 AM | 76% | 80% |
 | 12:00 PM | 84% | 86% |
 | 1:00 PM | 92% | 92% (unchanged) |
+
+## 2027-01-01 — Synced from live
+
+| Automation | Old | New |
+|---|---|---|
+| A/C Night ON Sequence - 8PM | above 65% | above 70% (changed in the live HA UI) |

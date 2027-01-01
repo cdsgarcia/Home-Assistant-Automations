@@ -1,0 +1,27 @@
+- id: '1798766000003'
+  alias: AORUS Backup - Shut Down NAS6TB
+  description: Shut down NAS6TB after an AORUS backup run finishes successfully.
+  triggers:
+  - trigger: state
+    entity_id: sensor.aorus_backup
+    attribute: finished
+  conditions:
+  - condition: state
+    entity_id: sensor.aorus_backup
+    state: idle
+  - condition: state
+    entity_id: sensor.aorus_backup
+    attribute: result
+    state: ok
+  # Only a run that just ended, not an old result reappearing when AORUS comes back online
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none
+         and trigger.from_state.state not in ['unknown', 'unavailable']
+         and as_timestamp(now()) - (state_attr('sensor.aorus_backup', 'finished') | int(0)) < 600 }}
+  - condition: state
+    entity_id: binary_sensor.nas6tb_online
+    state: 'on'
+  actions:
+  - action: script.aorus_backup_shutdown_nas6tb_guarded
+  mode: single

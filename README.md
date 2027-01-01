@@ -8,12 +8,15 @@ A collection of Home Assistant automations for a solar-powered home, focused on 
 
 ## Overview
 
-These automations manage two main areas:
+These automations manage these areas:
 
 | Area | Description |
 |------|-------------|
 | **A/C Energy Management** | Automatically turns the 3rd-floor A/C on/off based on solar battery SOC and time of day |
 | **Auxiliary Devices** | Controls the roof deck light and portable power station indicator light |
+| **BMS Monitoring** | Battery BMS debug logging and settings |
+| **Notifications** | CYD display crash alerts |
+| **AORUS Backup** | Backs up the AORUS file shares to NAS6TB |
 
 ---
 
@@ -74,8 +77,8 @@ SOC threshold changes and the reasons for them are recorded in [`docs/battery-th
 Tracks whether the battery reached full charge (>97%, sustained for 5 minutes) during the day.
 
 - **On battery full** (daytime only): sets `input_boolean.battery_reached_100_today` to `on` and re-enables `automation.roof_deck_light` (if disabled)
-- **On sunrise**: resets the flag to `off` and re-enables the *Auto Turn On* automation (if disabled)
-- **On sunset** (if battery never reached 100% today): turns off the A/C power meter switch and disables the *Auto Turn On* automation
+- **On sunrise**: if the flag is `on`, resets it to `off` and re-enables the *Auto Turn On* automation (if disabled and `input_boolean.auto_turn_on_managed` is `on`)
+- **On sunset** (if the full-charge flag is still `off`): turns off the A/C power meter switch and disables the *Auto Turn On* automation
 
 > All enable/disable actions use idempotent guards — they only act if the automation is not already in the desired state.
 
@@ -127,14 +130,14 @@ Resets the power meter's energy counter daily at **15:00** by pressing the data-
 Enforces a fixed data refresh interval of **30 seconds** on HA start and whenever the interval drifts above or below 30.
 
 #### [`A/C 3F Power Meter - Display Off`](automations/ac_3f_power_meter_display_off.yaml)
-When the refresh interval entity changes, waits 10 seconds then selects the last display option (turns off the meter's physical display).
+When the refresh interval moves above or below 30, waits 10 seconds then selects the last display option (turns off the meter's physical display).
 
 ---
 
 ### 🌙 A/C Night Sequences
 
 #### [`A/C Night ON Sequence - 8PM`](automations/ac_night_on_sequence_8pm.yaml)
-At **20:00**, if battery SOC > 65% and A/C is not already in cool mode:
+At **20:00**, if battery SOC > 70% and A/C is not already in cool mode:
 1. Sets HVAC to `fan_only`
 2. Waits 2 minutes
 3. Sets HVAC to `cool`
@@ -210,15 +213,18 @@ On every HA start, calls `jbd_config.debug_log_start` so the BMS_BLE / aiobmsble
 #### [`CYD-E713B0 Crash Alert`](automations/cyd_e713b0_crash_alert.yaml)
 Sends a mobile notification when the CYD-E713B0 device resets due to a real fault. Filters out routine reboots (OTA, API, power-on) and only alerts on: `panic`, `exception`, `brownout`, `watchdog`, `fault`, `glitch`, `lock up`, or `efuse error`.
 
-### 💾 Immich Backup (AORUS → NAS6TB)
+### 💾 AORUS Backup (AORUS → NAS6TB)
 
-The backup runs on AORUS ([`immich-backup.sh`](infrastructure/immich-backup/immich-backup.sh)); HA starts it and monitors it over SSH. Each run takes a fresh Immich database dump first, then rsyncs the photos to NAS6TB. Entities live in [`packages/immich_backup.yaml`](packages/immich_backup.yaml): `sensor.immich_backup` (idle/running), progress, last success, last result, last copied (GB), last duration, plus `binary_sensor.aorus_online`, `binary_sensor.nas6tb_online` and `binary_sensor.immich_backup_overdue`.
+The backup runs on AORUS ([`aorus-backup.sh`](infrastructure/aorus-backup/aorus-backup.sh)); HA starts it and monitors it over SSH. One run mirrors the Immich (with a fresh database dump), Videos, CharlesFiles, LittleTortle, NSwitch and PCGames shares to NAS6TB. Entities live in [`packages/aorus_backup.yaml`](packages/aorus_backup.yaml): `sensor.aorus_backup` (idle/running), progress, last success, last result, last copied (GB), last duration, plus `binary_sensor.aorus_online`, `binary_sensor.nas6tb_online` and `binary_sensor.aorus_backup_overdue`. See the [design notes](infrastructure/aorus_backup_ha_entities_and_automations.md).
 
-#### [`Immich Backup - Auto Start`](automations/immich_backup_auto_start.yaml)
-Starts the backup when AORUS and NAS6TB are both online, the backup is idle, and the last successful backup is more than 3 days old. Checked on every state change and every 15 minutes.
+#### [`AORUS Backup - Auto Start`](automations/aorus_backup_auto_start.yaml)
+Starts the backup when AORUS and NAS6TB are both online, the backup is idle, and the last successful backup is more than 3 days old. Checked when AORUS or NAS6TB comes online, when the backup becomes overdue, and every 15 minutes. NAS6TB is switched on by hand.
 
-#### [`Immich Backup - Failure Alert`](automations/immich_backup_failure_alert.yaml)
+#### [`AORUS Backup - Failure Alert`](automations/aorus_backup_failure_alert.yaml)
 Creates a persistent notification each time a run ends with a failure.
+
+#### [`AORUS Backup - Shut Down NAS6TB`](automations/aorus_backup_shut_down_nas6tb.yaml)
+Shuts NAS6TB down after a successful run. It stays on after a failure.
 
 ---
 
@@ -244,7 +250,7 @@ The `jbd_config.read_config` and `jbd_config.set_config` actions do the same for
 
 `jbd_config.esup_read` (read-only, returns a response) queries the UP16S "ES-UP" second protocol (function `0x78`). On firmware 12.x this protocol holds the real 100% SOC reset point, because the firmware ignores DD writes to register `0x12`. `jbd_config.esup_set` writes `full_adjust_v`/`full_adjust_c`/`balance_mode` (function `0x79`, values that differ only), then verifies them in a fresh session. The ES-UP address is the parallel DIP address. Pin it per pack with `esup_address` in the `jbd_config:` YAML (here M1=1, S1=2, S2=3); re-importing updates existing entries. Every pack's BLE module forwards ES-UP frames onto the shared RS485 bus, so any other address reaches a *different pack*. Reads and writes therefore use only the pinned address, and writes refuse any other `addresses`. An explicit `addresses` on `esup_read` is a diagnostic read that doesn't update the pack's entities, and neither does any read on an unpinned pack. An unpinned pack can only be written with exactly one explicit address.
 
-`esup_read` with `blocks: [gain_block]` reads the `0x3800` calibration gains: charge and discharge current gain plus 16 cell-voltage gains, base 10000 = ×1.0000, a higher value reads higher. `jbd_config.esup_set_gain` (`pack`, exactly one; `which` charge/discharge; `value` 9000–12000) writes one current gain inside DV/DP debug mode (`0x2900 = 0x5A02`, always exited). Write addresses in this block are u16 indexes (`0x3800 + byte_offset/2`, so the discharge gain is written at `0x3802`). The service logs a backup of the block, verifies in a fresh session and restores any other gain that changed. The same write is available per pack as the number entities **Charge current gain (ES-UP)** and **Discharge current gain (ES-UP)**; **Read ES-UP settings** also refreshes them.
+`esup_read` with `blocks: [gain_block]` reads the `0x3800` calibration gains: charge and discharge current gain plus 16 cell-voltage gains, base 10000 = ×1.0000, a higher value reads higher. `jbd_config.esup_set_gain` (`pack`, exactly one; `which` charge/discharge; `value` 9000–12000) writes one current gain inside DV/DP debug mode (`0x2900 = 0x5A02`, exited after the write, with one retry in a new session if that fails). Write addresses in this block are u16 indexes (`0x3800 + byte_offset/2`, so the discharge gain is written at `0x3802`). The service logs a backup of the block, verifies in a fresh session and restores any other gain that changed. The same write is available per pack as the number entities **Charge current gain (ES-UP)** and **Discharge current gain (ES-UP)**; **Read ES-UP settings** also refreshes them.
 
 `jbd_config.debug_log_start` (`path`, default `<config>/bms_logs`; `keep_days`, default 28, 0 = keep all) writes the `custom_components.bms_ble` and `aiobmsble` debug logs to `bms_ble.log` in the `home-assistant.log` line format. At midnight the file is gzipped to `bms_ble_YYYY-MM-DD.log.gz`. These debug lines are kept out of `home-assistant.log`; warnings still appear there. `jbd_config.debug_log_stop` stops it and restores the previous log levels.
 
@@ -280,7 +286,7 @@ You should see your username instead of `root` in the owner column.
 ## Notes
 
 - All A/C sequences use a soft-off approach (ramp to 30°C → fan only → off) to reduce compressor stress.
-- The `A/C 3F Power Meter - Auto Turn On` automation is controlled by `input_boolean.auto_turn_on_managed`. When the toggle is **off**, Auto Turn On stays permanently disabled. When **on**, it is re-enabled at sunrise and when battery reaches 100%.
+- The `A/C 3F Power Meter - Auto Turn On` automation is only re-enabled while `input_boolean.auto_turn_on_managed` is **on** (when the full-charge flag turns on, and at the next sunrise). Turning the toggle off does not itself disable the automation.
 - Device IDs in the YAML are specific to this installation and will need to be updated if migrating to a different HA instance.
 
 ---

@@ -164,4 +164,4 @@ jbd_config:
 
 homeassistant:
   packages:
-    immich_backup: !include packages/immich_backup.yaml
+    aorus_backup: !include packages/aorus_backup.yaml
