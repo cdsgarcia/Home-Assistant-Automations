@@ -2,6 +2,7 @@
 
 Every pack's BLE reaches the shared RS485 bus, so a fallback address reads/writes another pack.
 """
+import asyncio
 import importlib.util
 import pathlib
 import sys
@@ -64,6 +65,42 @@ def test_unpinned_pack_writes_need_one_explicit_address():
     with pytest.raises(Err):
         p._esup_addrs((1, 2), write=True)
     assert p._esup_addrs((3,), write=True) == (3,)
+
+
+def test_failed_dvdp_exit_is_retried_in_a_new_session(monkeypatch):
+    pack_mod = sys.modules["jbdc.pack"]
+
+    class Client:
+        async def start_notify(self, *a): pass
+        async def disconnect(self): pass
+
+    class Session:
+        def __init__(self, *a): self.on_notify = None
+        async def authenticate(self, pw): return "ok"
+        async def esup_read(self, *a): return bytes(40)
+        async def esup_write(self, addr, reg, value):
+            if (reg, value) == (pack_mod.ESUP_MODE_REG, pack_mod.ESUP_MODE_NORMAL):
+                raise TimeoutError
+            return "ack"
+
+    async def connect():
+        return Client()
+
+    retried = []
+
+    async def gain_exit(addr):
+        retried.append(addr)
+
+    async def no_sleep(_):
+        pass
+
+    monkeypatch.setattr(pack_mod, "JbdSession", Session)
+    monkeypatch.setattr(pack_mod.asyncio, "sleep", no_sleep)
+    p = JbdPack(None, "M1", "AA:C2:37:01:B9:02", "123456", esup_address=1)
+    monkeypatch.setattr(p, "_connect", connect)
+    monkeypatch.setattr(p, "_gain_exit", gain_exit)
+    asyncio.run(p._gain_session((1,), {0: 10000}))
+    assert retried == [1]
 
 
 def test_only_the_pinned_address_counts_as_own():

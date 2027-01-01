@@ -158,7 +158,7 @@
   conditions:
   - condition: numeric_state
     entity_id: sensor.battery_soc_mean
-    above: 65
+    above: 70
   - condition: not
     conditions:
     - condition: device
@@ -822,15 +822,15 @@
       path: /config/bms_logs
       keep_days: 28
   mode: single
-- id: '1788170400001'
-  alias: Immich Backup - Auto Start
-  description: Start the Immich backup on AORUS when AORUS and NAS6TB are both up and the last successful backup is more than 3 days old.
+- id: '1798766000001'
+  alias: AORUS Backup - Auto Start
+  description: Start the AORUS backup when AORUS and NAS6TB are both up and the last successful backup is more than 3 days old.
   triggers:
   - trigger: state
     entity_id:
     - binary_sensor.aorus_online
     - binary_sensor.nas6tb_online
-    - binary_sensor.immich_backup_overdue
+    - binary_sensor.aorus_backup_overdue
     to: 'on'
   - trigger: time_pattern
     minutes: /15
@@ -842,34 +842,61 @@
     entity_id: binary_sensor.nas6tb_online
     state: 'on'
   - condition: state
-    entity_id: binary_sensor.immich_backup_overdue
+    entity_id: binary_sensor.aorus_backup_overdue
     state: 'on'
   - condition: state
-    entity_id: sensor.immich_backup
+    entity_id: sensor.aorus_backup
     state: idle
   actions:
-  - action: shell_command.immich_backup_start
+  - action: shell_command.aorus_backup_start
   - delay: 5
   - action: homeassistant.update_entity
     target:
-      entity_id: sensor.immich_backup
+      entity_id: sensor.aorus_backup
   mode: single
-- id: '1788170400002'
-  alias: Immich Backup - Failure Alert
-  description: Raise a notification each time an Immich backup run ends with a failure.
+- id: '1798766000002'
+  alias: AORUS Backup - Failure Alert
+  description: Raise a notification each time an AORUS backup run ends with a failure.
   triggers:
   - trigger: state
-    entity_id: sensor.immich_backup
+    entity_id: sensor.aorus_backup
     attribute: finished
   conditions:
   - condition: state
-    entity_id: sensor.immich_backup
+    entity_id: sensor.aorus_backup
     attribute: result
     state: failed
   actions:
   - action: persistent_notification.create
     data:
-      title: Immich backup failed
-      message: "{{ state_attr('sensor.immich_backup', 'message') }}"
-      notification_id: immich_backup_failed
+      title: AORUS backup failed
+      message: "{{ state_attr('sensor.aorus_backup', 'message') }}"
+      notification_id: aorus_backup_failed
+  mode: single
+- id: '1798766000003'
+  alias: AORUS Backup - Shut Down NAS6TB
+  description: Shut down NAS6TB after an AORUS backup run finishes successfully.
+  triggers:
+  - trigger: state
+    entity_id: sensor.aorus_backup
+    attribute: finished
+  conditions:
+  - condition: state
+    entity_id: sensor.aorus_backup
+    state: idle
+  - condition: state
+    entity_id: sensor.aorus_backup
+    attribute: result
+    state: ok
+  # Only a run that just ended, not an old result reappearing when AORUS comes back online
+  - condition: template
+    value_template: >-
+      {{ trigger.from_state is not none
+         and trigger.from_state.state not in ['unknown', 'unavailable']
+         and as_timestamp(now()) - (state_attr('sensor.aorus_backup', 'finished') | int(0)) < 600 }}
+  - condition: state
+    entity_id: binary_sensor.nas6tb_online
+    state: 'on'
+  actions:
+  - action: script.aorus_backup_shutdown_nas6tb_guarded
   mode: single

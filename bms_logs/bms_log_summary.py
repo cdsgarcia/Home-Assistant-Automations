@@ -20,7 +20,7 @@ def parse(path):
         m = SAMPLE_RE.match(line)
         if m:
             ts, dev, d = m.groups()
-            d = re.sub(r"TempSensor\(([-\d.]+), <T\.\w+: \d+>\)", r"\1", d)
+            d = re.sub(r"TempSensor\(([-\d.]+)(?:, [^)]*)?\)", r"\1", d)  # old <T.CELL: 1>, new TSKind.CELL or none
             d = re.sub(r"<BMSMode\.(\w+): \d+>", r"'\1'", d)
             try:
                 rows.append((ts, dev, ast.literal_eval(d)))
@@ -35,6 +35,11 @@ def parse(path):
         if m:
             errs.append(m.groups())
     return rows, pay, errs
+
+
+def temps_of(d):
+    # aiobmsble 1.x renamed temp_values -> temperatures
+    return d.get("temperatures") or d.get("temp_values") or []
 
 
 def cst_mask(hexstr):
@@ -113,7 +118,7 @@ def balancing(samples, mirror):
                 per_cell[cellno(b)] += dur
     if not curs:
         return None
-    temps = [t for ts, d in samples if d.get("balancer") for t in d.get("temp_values", [])]
+    temps = [t for ts, d in samples if d.get("balancer") for t in temps_of(d)]
     return {"minutes": {k: round(v, 1) for k, v in mins.items()}, "total_min": round(sum(mins.values()), 1),
             "current": {"min": min(curs), "mean": round(sum(curs) / len(curs), 2), "max": max(curs)},
             "temp_max": max(temps) if temps else None,
@@ -182,7 +187,7 @@ def summarise(rows, pay):
         dmax = max(((round(max(c) - min(c), 3), ts, max(c)) for ts, c in cells), key=lambda x: x[0])
         pv = [(d["voltage"], ts) for ts, d in s]
         cur = [(d["current"], ts) for ts, d in s]
-        temps = [t for _, d in s for t in d.get("temp_values", [])]
+        temps = [t for _, d in s for t in temps_of(d)]
         # average mV above the pack's lowest cell -> chronically high/low cells
         dev_sum = [0.0] * len(cells[0][1])
         for _, c in cells:
@@ -379,7 +384,7 @@ def write_samples(rows, errs=()):
         if len(cv) != 16:
             continue
         # CST: top level has only cell max/min; the individual sensors are in packs[0]
-        temps = (d.get("packs") or [{}])[0].get("temp_values") or d.get("temp_values") or []
+        temps = temps_of((d.get("packs") or [{}])[0]) or temps_of(d)
         bal = d.get("balancer")
         r = {"time": ts, "pack": dev, "voltage": d.get("voltage"), "current": d.get("current"),
              "soc": d.get("battery_level"), "temp_max": max(temps) if temps else "", "cycles": d.get("cycles"),

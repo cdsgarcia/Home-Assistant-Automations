@@ -199,6 +199,7 @@ class JbdPack:
     async def _gain_session(self, addrs: tuple[int, ...], writes: dict[int, int] | None = None) -> dict:
         """Read the 0x3800 gain block; optionally write {byte_offset: value} inside DV/DP mode."""
         client = await self._connect()
+        exit_pending: int | None = None  # address that may still be in DV/DP mode
         try:
             async def write(data: bytes) -> None:
                 await client.write_gatt_char(UUID_WRITE, data, response=False)
@@ -218,6 +219,7 @@ class JbdPack:
                 return out
             acks: dict = {}
             try:
+                exit_pending = out["addr"]
                 acks["enter"] = await s.esup_write(out["addr"], ESUP_MODE_REG, ESUP_MODE_DVDP)
                 await asyncio.sleep(0.4)
                 for off, value in writes.items():
@@ -227,12 +229,17 @@ class JbdPack:
                 # Always try to leave DV/DP mode; a failure here must not hide the original error.
                 try:
                     acks["exit"] = await s.esup_write(out["addr"], ESUP_MODE_REG, ESUP_MODE_NORMAL)
+                    exit_pending = None
                 except (BleakError, TimeoutError, OSError) as err:
                     _LOGGER.error("%s: failed to exit DV/DP mode: %s", self.name, err)
             out["acks"] = acks
             return out
         finally:
-            await client.disconnect()
+            try:
+                await client.disconnect()
+            finally:
+                if exit_pending is not None:
+                    await self._gain_exit(exit_pending)
 
     async def _gain_exit(self, addr: int) -> None:
         """Best-effort DV/DP exit in a fresh session after an interrupted gain write."""
@@ -250,6 +257,15 @@ class JbdPack:
                 await client.disconnect()
         except (BleakError, TimeoutError, OSError, PermissionError, HomeAssistantError) as err:
             _LOGGER.error("%s: could not confirm DV/DP mode exit after a failed write: %s", self.name, err)
+
+    async def _gain_verify(self, addr: int, backup: bytes) -> list[int]:
+        """Gain words read back after a write."""
+        out = await self._gain_session((addr,))
+        if "data" not in out:
+            raise HomeAssistantError(
+                f"{self.name}: gain write sent but not verified; previous block {backup.hex()}"
+            )
+        return gain_words(out["data"])
 
     async def esup_set_gain(self, addrs: tuple[int, ...] | None, which: str, value: int) -> dict:
         """Write one current gain (charge/discharge), verify in a fresh session, restore anything else."""
@@ -269,14 +285,10 @@ class JbdPack:
                 self._update({f"{w}_gain": old[o // 2] for w, o in GAIN_OFFSETS.items()})
                 return result
             _LOGGER.warning("%s: gain block backup %s", self.name, before["data"].hex())
-            try:
-                w = await self._gain_session((addr,), {off: value})
-            except Exception:
-                await self._gain_exit(addr)
-                raise
+            w = await self._gain_session((addr,), {off: value})
             result["acks"] = w.get("acks")
             await asyncio.sleep(2)
-            new = gain_words((await self._gain_session((addr,)))["data"])
+            new = await self._gain_verify(addr, before["data"])
             result["after"] = new[off // 2]
             stray = {i * 2: (o, n) for i, (o, n) in enumerate(zip(old, new)) if i != off // 2 and o != n}
             if stray:
@@ -286,7 +298,7 @@ class JbdPack:
                 if fix:
                     await self._gain_session((addr,), fix)
                     await asyncio.sleep(2)
-                    new2 = gain_words((await self._gain_session((addr,)))["data"])
+                    new2 = await self._gain_verify(addr, before["data"])
                     result["restored"] = {k: new2[k // 2] == o for k, o in fix.items()}
                     new = new2
                 result["stray_changes"] = {f"+{k}": v for k, v in stray.items()}

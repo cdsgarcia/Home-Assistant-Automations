@@ -1,0 +1,19 @@
+- id: '1798766000002'
+  alias: AORUS Backup - Failure Alert
+  description: Raise a notification each time an AORUS backup run ends with a failure.
+  triggers:
+  - trigger: state
+    entity_id: sensor.aorus_backup
+    attribute: finished
+  conditions:
+  - condition: state
+    entity_id: sensor.aorus_backup
+    attribute: result
+    state: failed
+  actions:
+  - action: persistent_notification.create
+    data:
+      title: AORUS backup failed
+      message: "{{ state_attr('sensor.aorus_backup', 'message') }}"
+      notification_id: aorus_backup_failed
+  mode: single
