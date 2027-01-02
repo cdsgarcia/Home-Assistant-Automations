@@ -23,6 +23,10 @@ One-way backup from AORUS (`192.168.8.51`) to NAS6TB (`192.168.8.50`), started a
 - The newest Immich database dump of each of the last 14 backup days is kept in `Immich/_db-backups`. Immich's own dump schedule is off.
 - NAS6TB is the only second copy; it is not off-site.
 
+## Add a new share
+
+Follow [Adding a Samba share](adding_a_samba_share.md); step 10 covers the backup.
+
 ## Files
 
 | Purpose | Active location | Repository copy |
@@ -30,7 +34,7 @@ One-way backup from AORUS (`192.168.8.51`) to NAS6TB (`192.168.8.50`), started a
 | Backup script | `/usr/local/bin/aorus-backup.sh` on AORUS | `infrastructure/aorus-backup/aorus-backup.sh` |
 | HA package | `/config/packages/aorus_backup.yaml` on AP34 | `packages/aorus_backup.yaml` |
 | Automations | `/config/automations.yaml` on AP34 | `automations/aorus_backup_*.yaml` |
-| NAS6TB shutdown handler | `/root/ha-nas-shutdown.sh` on NAS6TB | Not stored |
+| NAS6TB shutdown handler | `/root/ha-nas-shutdown.sh` on NAS6TB | `infrastructure/aorus-backup/ha-nas-shutdown.sh` |
 
 SSH keys (`/config/.ssh/aorus_backup`, `/config/.ssh/nas6tb_shutdown`) and the SMB login (`/root/.nas6tb_smb` on AORUS) are not in the repository.
 
@@ -44,6 +48,12 @@ SSH keys (`/config/.ssh/aorus_backup`, `/config/.ssh/nas6tb_shutdown`) and the S
 | `preview` | Local only: per share, counts files to copy, overwrite and move, changing nothing |
 
 HA's SSH key is forced to this script; `run` and `preview` are refused over it. Run `aorus-backup.sh preview` on AORUS after reorganising large folders. The log is `/var/lib/aorus-backup/last_run.log`.
+
+## NAS6TB shutdown script
+
+HA connects to NAS6TB directly with `/config/.ssh/nas6tb_shutdown`. That key is forced to `ha-nas-shutdown.sh`, which accepts only `probe` (a harmless test) and `shutdown`. The script itself does not check for a running backup; `script.aorus_backup_shutdown_nas6tb_guarded` does that in HA.
+
+A NAS6TB firmware update or reset may remove the script or key. Reinstall it as `/root/ha-nas-shutdown.sh`, run `chmod 700` on it, and restore the `authorized_keys` line shown in its header.
 
 ## Entities
 
@@ -79,19 +89,49 @@ NAS6TB is switched on by hand; `aorus_backup_overdue` on the dashboard shows whe
 | `shell_command.aorus_backup_shutdown_aorus` | Shut down AORUS (refused during a backup) |
 | `script.aorus_backup_shutdown_nas6tb_guarded` | Shut down NAS6TB unless a backup is running or its state cannot be confirmed |
 
-The dashboard is UI-managed (`/nas-backup`). Start button:
+The dashboard is UI-managed (`/nas-backup`). Buttons:
 
 ```yaml
-type: tile
-entity: sensor.aorus_backup
-name: Start AORUS Backup
-icon: mdi:backup-restore
-hide_state: true
-tap_action:
-  action: perform-action
-  perform_action: shell_command.aorus_backup_start
-  confirmation:
-    text: Start an AORUS backup now?
+square: false
+type: grid
+columns: 1
+cards:
+  - type: tile
+    entity: sensor.aorus_backup
+    name: Start AORUS Backup
+    icon: mdi:backup-restore
+    hide_state: true
+    vertical: true
+    tap_action:
+      action: perform-action
+      perform_action: shell_command.aorus_backup_start
+      confirmation:
+        text: Start an AORUS backup now?
+    features_position: bottom
+  - type: tile
+    entity: binary_sensor.aorus_online
+    name: Shut down AORUS
+    icon: mdi:server-off
+    hide_state: true
+    vertical: true
+    tap_action:
+      action: perform-action
+      perform_action: shell_command.aorus_backup_shutdown_aorus
+      confirmation:
+        text: Shut down AORUS? This also stops its VMs.
+    features_position: bottom
+  - type: tile
+    entity: binary_sensor.nas6tb_online
+    name: Shut down NAS6TB
+    icon: mdi:harddisk
+    hide_state: true
+    vertical: true
+    tap_action:
+      action: perform-action
+      perform_action: script.aorus_backup_shutdown_nas6tb_guarded
+      confirmation:
+        text: Shut down NAS6TB?
+    features_position: bottom
 ```
 
 After changing `shell_command` entries, run `ha core check` and restart Home Assistant.
