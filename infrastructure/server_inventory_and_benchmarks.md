@@ -17,7 +17,7 @@ Benchmarks measured on **2026-12-30**; configuration re-verified on **2027-01-02
 - **System disk:** 64 GB eMMC (`DF4064`, `mmcblk1`), 8 partitions. About 57 GB data partition, 17 GB used. Holds the OS, HA config, add-ons, backups and `/share`.
 - **Software (2027-01-02):** Home Assistant OS 19.0, Core and Supervisor 2026.12.4; healthy and up to date.
 - **Add-ons:** ESPHome 2026.12.3, Samba 12.11.0 (shares `backup`, `config`, `media`, `share`), Tailscale 0.32.3 and [Transmission](transmission_ap34_storage.md) 1.3.0, all running and starting on boot. **Terminal & SSH** 10.6.0 (`core_ssh`, port 22, key-only login, extra packages `iperf3` and `samba-client`) is manual start and normally stopped.
-
+- **HA backups:** daily, to local storage and OneDrive, keeping 2 backups.
 ### Attached USB storage
 
 As of 2027-01-02 only the Toshiba drive is attached: `/share/Ventoy`, 44 GB used, holding ISO images and `TorrentFiles`. The host log warns that the exFAT volume was not properly unmounted; run `fsck` on it. The Kingston 2 TB drive was unplugged on purpose, so `/share/NSwitch` is gone. The table and port map below record the 2026-12-30 arrangement.
@@ -56,8 +56,9 @@ Local access to the USB drives is blocked inside add-ons, so both were tested **
 ### Current state (2027-01-02)
 
 - Proxmox VE 9.3.1 on the 1 TB NVMe. Windows is no longer installed. `power-tune.service` is active, `nic0` links at 1 Gbps with wake-on-LAN enabled, and the installed `aorus-backup.sh` matches the repo copy.
-- **LXC 100 `nas`** (192.168.8.49): 2 cores, 1 GB RAM, Samba 4.22.11. See [Samba reference](samba_shares_and_permissions.md).
-- **LXC 101 `apps`** (192.168.8.48): 10 cores, 12 GB RAM, 220 GB disk (36 GB used), Docker 26.1.5, Compose 2.26.1. All containers restart automatically:
+- **LXC 100 `nas`** (192.168.8.49): 2 cores, 1 GB RAM, Samba 4.22.11. See [Samba reference](adding_a_samba_share.md).
+- **VM 200 `win11`:** Windows 11 Pro 22H2, 6 cores, 8 GB RAM, 128 GB disk, guest agent on. Does not start at boot; shutdown timeout 600 s. Used for OneDrive.
+- **LXC 101 `apps`** (192.168.8.48): 8 cores, 8 GB RAM, 2 GB swap, 220 GB disk (36 GB used), Docker 26.1.5, Compose 2.26.1. All containers restart automatically:
 
 | Container | Version | Address | Compose folder |
 |---|---|---|---|
@@ -269,7 +270,7 @@ Users on NAS6TB: `Administrator` (Charles), `kodi`, `Pat`. Passwords are not rec
 
 - Proxmox VE 9.3 installed on the 1 TB Gigabyte NVMe (the original Windows C: disk was overwritten by mistake during install; the 119 GB Samsung is wiped and free). Free no-subscription repositories enabled, wake-on-LAN set on `nic0` (also enable it in BIOS).
 - Y: and Z: (NTFS) are mounted on the host at `/mnt/disk-y` and `/mnt/disk-z` (`ntfs3`, uid/gid 101000 = container uid/gid 1000).
-- LXC 100 `nas` (Debian 13, unprivileged, 2 cores, 1 GB RAM, starts on boot, 192.168.8.49) runs Samba 4.22 with SMB2 minimum. Y: and Z: are bind-mounted at `/srv/disk-y` and `/srv/disk-z`. All files are accessed as the container user `nasdata`; Samba users `administrator` and `pat` use the NAS6TB password hashes; `kodi` was later renamed `X75H` (see [Samba reference](samba_shares_and_permissions.md)).
+- LXC 100 `nas` (Debian 13, unprivileged, 2 cores, 1 GB RAM, starts on boot, 192.168.8.49) runs Samba 4.22 with SMB2 minimum. Y: and Z: are bind-mounted at `/srv/disk-y` and `/srv/disk-z`. All files are accessed as the container user `nasdata`; Samba users `administrator` and `pat` use the NAS6TB password hashes; `kodi` was later renamed `X75H` (see [Samba reference](adding_a_samba_share.md)).
 - `CharlesFiles`, `LittleTortle`, `Immich` (renamed from `PaT`; the folder on disk is now `Immich` too) and `Videos` are on Z:. `PCGames` and `NSwitch` (originally inside `CharlesFiles`) are separate shares on Y:. The AORUS `TorrentFiles` share was removed on 2027-01-01; the NAS6TB `TorrentFiles` share is separate. `FancyPictures` and `Public` are not shared.
 
 ### Immich, Jellyfin and power tuning (Proxmox, 2026-12-30)
@@ -349,10 +350,9 @@ Do not do this during the Proxmox install. Y: and Z: hold the second copy of the
 
 ### Open items (2027-01-02)
 
-- **AP34:** run `fsck` on the Ventoy exFAT volume. HA still needs a backup copy outside AP34.
-- **CT 101 Tailscale:** `tailscaled` is installed and enabled but fails to start because the unprivileged container has no `/dev/net/tun`. Either pass the device through or disable the service.
-- **Immich API keys:** two keys with `all` permission (created 2026-12-30 and 31) are still active and should be revoked.
-- **Pet tagger:** add more reference photos for each pet.
+- **AP34:** run `chkdsk` on the Ventoy exFAT volume.
+- **Immich:** `library/upload` holds six partial videos (about 6 GB) from Patricia's account that no asset references. Five have complete copies in the library; the 3.1 GB one is unreadable and unidentified. Copies for review are in `Immich\_UploadStaging`.
+- **VM 200:** Windows is not activated. The OneDrive copy in `CharlesFiles` is manual and incomplete; see the [rclone backup](onedrive_backup_with_rclone.md) plan (parked).
 - **Y: (WD Green):** keep checking the reallocated sector count.
 - NAS6TB should stay LAN-only (old Samba and SSH).
 
