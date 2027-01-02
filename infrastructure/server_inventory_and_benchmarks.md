@@ -1,23 +1,26 @@
 # Home Server Inventory and Storage Benchmarks
 
 Reference for planning self-hosted applications and backup routines.
-Measured on **2026-12-30**. Serial numbers, MAC addresses and credentials are intentionally omitted.
+Benchmarks measured on **2026-12-30**; configuration re-verified on **2027-01-02**. Serial numbers, MAC addresses and credentials are intentionally omitted.
 
 ## Summary
 
 | Server | IP | Always on | OS | CPU | RAM | Network |
 |---|---|---|---|---|---|---|
 | **AP34** | 192.168.8.60 | Yes (Home Assistant host) | Home Assistant OS (Linux 6.18) | Intel Celeron N3450, 4 cores, 1.1 GHz (burst ~2.0 GHz) | 3.7 GB (+1.2 GB swap) | 1 x Ethernet |
-| **AORUS** | 192.168.8.51 | No | Windows 11 Enterprise (10.0.26300) | AMD Ryzen 5 5600G, 6C/12T | 32 GB DDR4-3200 (2 x 16 GB Kingston) | Realtek 2.5GbE, linked at 1 Gbps |
+| **AORUS** | 192.168.8.51 | No | Proxmox VE 9.3.1 (kernel 7.0.14-37-pve) | AMD Ryzen 5 5600G, 6C/12T | 32 GB DDR4-3200 (2 x 16 GB Kingston) | Realtek 2.5GbE, linked at 1 Gbps |
 | **NAS6TB** | 192.168.8.50 | No | Debian 5.0 / WD firmware 02.43.10-048, Linux 2.6.32 (2012) | AMCC APM82181 PowerPC, 800 MHz, 1 core | 256 MB | 1 Gbps full duplex |
 
 ## AP34 (192.168.8.60) - Home Assistant OS, always on
 
 - **Board:** small Intel Apollo Lake box (xHCI controller 8086:5aca; USB 2 root hub with 8 ports and a separate USB 3 root hub with 7 ports; Intel Bluetooth 8087:0a2a).
 - **System disk:** 64 GB eMMC (`DF4064`, `mmcblk1`), 8 partitions. About 57 GB data partition, 17 GB used. Holds the OS, HA config, add-ons, backups and `/share`.
-- **Add-ons:** ESPHome, Samba, Tailscale (installed, stopped) and **Terminal & SSH** (`core_ssh`, port 22, key-only login, extra packages `iperf3` and `samba-client`; used for network tests and file counts). Samba shares `/share`, which includes the two USB drives below.
+- **Software (2027-01-02):** Home Assistant OS 19.0, Core and Supervisor 2026.12.4; healthy and up to date.
+- **Add-ons:** ESPHome 2026.12.3, Samba 12.11.0 (shares `backup`, `config`, `media`, `share`), Tailscale 0.32.3 and [Transmission](transmission_ap34_storage.md) 1.3.0, all running and starting on boot. **Terminal & SSH** 10.6.0 (`core_ssh`, port 22, key-only login, extra packages `iperf3` and `samba-client`) is manual start and normally stopped.
 
 ### Attached USB storage
+
+As of 2027-01-02 only the Toshiba drive is attached: `/share/Ventoy`, 44 GB used, holding ISO images and `TorrentFiles`. The host log warns that the exFAT volume was not properly unmounted; run `fsck` on it. The Kingston 2 TB drive was unplugged on purpose, so `/share/NSwitch` is gone. The table and port map below record the 2026-12-30 arrangement.
 
 | Device | Drive | Capacity | Enclosure | Link | Filesystem | Mounted as |
 |---|---|---|---|---|---|---|
@@ -48,7 +51,36 @@ Local access to the USB drives is blocked inside add-ons, so both were tested **
 |---|---|---|
 | eMMC system disk (fio, 4 GB file, direct I/O) | write 60 MiB/s, read 175 MiB/s, 4K random read ~5.5k IOPS, 4K random write ~2.1k IOPS | Approximate: run while Home Assistant was active; random read partly cached |
 
-## AORUS (192.168.8.51) - Windows 11 desktop, not always on
+## AORUS (192.168.8.51) - Proxmox VE host, not always on
+
+### Current state (2027-01-02)
+
+- Proxmox VE 9.3.1 on the 1 TB NVMe. Windows is no longer installed. `power-tune.service` is active, `nic0` links at 1 Gbps with wake-on-LAN enabled, and the installed `aorus-backup.sh` matches the repo copy.
+- **LXC 100 `nas`** (192.168.8.49): 2 cores, 1 GB RAM, Samba 4.22.11. See [Samba reference](samba_shares_and_permissions.md).
+- **LXC 101 `apps`** (192.168.8.48): 10 cores, 12 GB RAM, 220 GB disk (36 GB used), Docker 26.1.5, Compose 2.26.1. All containers restart automatically:
+
+| Container | Version | Address | Compose folder |
+|---|---|---|---|
+| `immich_server`, `immich_machine_learning` | 4.0.1 | `:2283` | `/opt/immich` |
+| `immich_postgres` | PostgreSQL 19 (VectorChord 1.5.0) | internal | `/opt/immich` |
+| `immich_redis` | Valkey 9 | internal | `/opt/immich` |
+| `jellyfin` | 12.4.0 | `:8096` | `/opt/jellyfin` |
+| `immich-pet-tagger` | 1.11.0 (CPU) | `192.168.8.48:2287` | `/opt/pet-tagger` |
+
+| Disk | Used | Free | SMART |
+|---|---|---|---|
+| Z: `/mnt/disk-z` (Seagate 3 TB) | 2.0 TB (72%) | 783 GB | Passed, 0 reallocated, 916 h |
+| Y: `/mnt/disk-y` (WD Green 3 TB) | 2.1 TB (76%) | 698 GB | Passed, **14 reallocated** (unchanged), 4,414 h |
+| Gigabyte 1 TB NVMe | root 6.9 of 94 GB; LVM-thin 26% | | Passed, 1% wear |
+| Samsung 119 GB NVMe | unused | | Passed, 6% wear |
+
+#### Pet tagger
+
+[immich-pet-tagger](https://github.com/tedornitier/immich-pet-tagger) adds pets to Immich as people. It has **no login**, so keep it LAN-only. Its Immich API key is in `/opt/pet-tagger/.env` and its data in `/opt/pet-tagger/data`. Each pet needs reference photos added in its web UI before scans match anything. Logs: `docker logs -f immich-pet-tagger`.
+
+### Hardware and Windows-era record (2026-12-30)
+
+The disk table, SMART comparison and local benchmarks below were taken before or during the Proxmox migration.
 
 - **Board:** Gigabyte B550I AORUS PRO AX, BIOS FCc (2023-09-20).
 - **GPU:** AMD Radeon Graphics (integrated, Ryzen 5 5600G).
@@ -109,8 +141,10 @@ Notes:
 - **Disk:** one WDC WD60EFRX-68L0BN1 (WD Red 6 TB, 5700 rpm, SATA 3 Gb/s).
   - `sda1`/`sda2`: 2 GB each, software RAID1 (`md0`, root, ext3).
   - `sda3`: 500 MB swap.
-  - `sda4`: 5.5 TB ext4 mounted at `/DataVolume`, 4.0 TB used, 1.5 TB free (74% full).
-- **SMART:** passed. 36,013 power-on hours (about 4.1 years), 0 reallocated sectors, 0 pending sectors, 0 CRC errors, no logged errors, 37 C. Power cycles 3,103 and load cycles 14,482.
+  - `sda4`: 5.5 TB ext4 mounted at `/DataVolume`, 4.1 TB used, 1.5 TB free (74% full).
+- **SMART (2027-01-02):** passed. 36,044 power-on hours (about 4.1 years), 0 reallocated sectors, 0 pending sectors, 37 C. On 2026-12-30: 0 CRC errors, no logged errors, 3,103 power cycles and 14,482 load cycles.
+- **Running services (2027-01-02):** SSH, Apache (web UI), Samba, NFS, AFP, UPnP and mDNS. Transmission and Twonky are not running.
+- **Shares:** `CharlesFiles`, `Immich` (backup target), `LittleTortle`, `NSwitch`, `PCGames`, `Public`, `Videos`. `PaT`, `TorrentFiles` and `FancyPictures` were removed on purpose.
 
 ### Benchmarks (local to the NAS, `dd` with direct I/O, no network involved, 1.5 TB free)
 
@@ -186,7 +220,9 @@ The AP34 2 TB drive now runs at USB 3 (about 3 times faster than before the cabl
 
 ## Planned roles and AORUS migration (proposal, 2026-12-30)
 
-All three machines are on the EcoFlow, which acts as a UPS.
+This section is the original proposal, kept as history. For the current setup see the sections from "Implemented on AORUS" onwards.
+
+All three machines are on a portable power station, which acts as a UPS.
 
 | Server | Planned role | Power |
 |---|---|---|
@@ -217,7 +253,7 @@ All three machines are on the EcoFlow, which acts as a UPS.
 
 ### NAS6TB share permissions (to reproduce on the new Samba)
 
-Users on NAS6TB: `Administrator` (Charles), `kodi`, `Pat`. Passwords are not recorded here.
+Users on NAS6TB: `Administrator` (Charles), `kodi`, `Pat`. Passwords are not recorded here. This records the 2026-12-30 permissions; `PaT`, `TorrentFiles` and `FancyPictures` have since been removed from NAS6TB.
 
 | Share | Administrator | Pat | kodi |
 |---|---|---|---|
@@ -297,47 +333,28 @@ Other failures seen earlier were transient and cleared by running **Missing**: O
 - **Transcoding:** VAAPI on `/dev/dri/renderD128`, hardware decoding on.
 - **Users:** `baLong` (admin) and `taLong` (Pat, not admin), each with their own storage label. Partner sharing is on both ways. Ownership follows the uploading account, not the file owner on disk.
 - **External domain:** `http://192.168.8.48:2283` (affects share links only). Remote access (for example Tailscale) is not set up yet.
-- **Left at defaults:** Public Users on (only affects the album-sharing user list), nightly database dump at 2 am keeping 14, trash 30 days, job concurrency.
-- **Phone app:** server URL `http://192.168.8.48:2283`. Backup only copies photos; nothing is deleted from the phone unless done manually. AORUS is not on 24/7, so the app queues uploads until the server is reachable.
+- **Left at defaults:** Public Users on (only affects the album-sharing user list), trash 30 days, job concurrency. Immich's own database dump is switched off (the backup script takes it).
+- **Third user:** `Fancy Garcia` (`Fancy`) was added for the [FancyPictures import](immich_upload_folder_for_a_user.md).
+- **Phone app:** server URL `http://192.168.8.48:2283`. On Android give the app full media access (Settings > Apps > Immich > Permissions > Photos and videos > Allow all); limited access leaves files out of the backup. Backup only copies to the server; nothing is deleted from the phone unless done manually. AORUS is not on 24/7, so the app queues uploads until the server is reachable.
 - **Failed jobs** (thumbnails, metadata) are not retried automatically. Run **Missing** on the job card, then clear the failed badge.
 
 ### Converting Y: and Z: from NTFS to ext4 (later, one drive at a time)
 
 Do not do this during the Proxmox install. Y: and Z: hold the second copy of the NAS6TB data, so wiping one leaves NAS6TB as the only copy until the data is back.
 
-1. Install Proxmox and mount Y: and Z: as NTFS. Confirm Samba, rsync backups to NAS6TB, wake and shutdown all work.
+1. Proxmox is installed with Y: and Z: mounted as NTFS. Confirm Samba, rsync backups to NAS6TB, wake and shutdown all work.
 2. Verify each drive against NAS6TB (`rsync --dry-run --checksum`).
 3. Convert **Y: first** (old WD Green, read errors): reformat to ext4, copy its share back from NAS6TB (about 14 to 20 hours for 2 TB at 28 to 42 MiB/s), verify again, then repeat for Z:.
 4. To reduce the single-copy window, replace Y: with a new drive, or hold the most important shares on the AP34 2 TB drive temporarily.
 
-### Future apps: Immich and Jellyfin (reason for choosing Proxmox)
+### Open items (2027-01-02)
 
-- Run each in its own LXC or VM (Docker inside). Isolation and snapshots make upgrades and rollbacks safe.
-- **Jellyfin:** pass the 5600G iGPU (`/dev/dri`, VAAPI) into the container for hardware transcoding. No GPU card needed.
-- **Immich:** keep the PostgreSQL database, thumbnails and machine-learning cache on **NVMe**, never on the HDDs or a network share. Only the original photo library lives on the HDDs. D: (119 GB) is enough for Proxmox plus small containers. For the Immich database and thumbnails, shrink C: (670 GB free of 800 GB) to free NVMe space for Proxmox LVM-thin.
-- **Libraries:** photos, videos, movies and TV shows live on Y: and Z:. Containers need ext4 or XFS for correct ownership and permissions. NTFS (`ntfs3`) mounts are acceptable at first but awkward with unprivileged LXCs. Convert one drive at a time, using NAS6TB as the source of truth, and replace Y: (read errors) first.
-- **Power conflict:** Immich and Jellyfin need AORUS on while anyone uses them. Either keep it on during the day (measure idle watts, enable HDD spindown) or add a wake-on-LAN button in HA.
-- Immich and Jellyfin are not backups. NAS6TB remains the backup copy.
-
-### Switching between Proxmox and Windows (one-time boot)
-
-AORUS currently uses `Select-OneTimeBoot.ps1` (via `Select-OneTimeBoot.bat`) to set the UEFI `BootNext` variable so the next restart boots another drive once. Proxmox can do the same with `efibootmgr`:
-
-```
-efibootmgr                 # list entries, find the Windows Boot Manager number (e.g. 0003)
-efibootmgr -n 0003         # boot Windows ONCE, then return to the default (Proxmox)
-reboot
-```
-
-Windows keeps its own boot manager on C:, so no GRUB changes are needed. The same can be wired to an HA button over SSH. For the reverse (Windows to Proxmox), keep the existing PowerShell script and pick the Proxmox entry. Decide which OS is the default: for a NAS, Proxmox should be the default.
-
-### Risks and open items
-
-- A full image of C: should be tested (restore or mount) before wiping D: or changing boot order.
-- Confirm Proxmox sees the Realtek 2.5GbE (kernel `r8169` supports the RTL8125) and that wake-on-LAN works from a cold start (BIOS setting plus NIC setting).
-- Measure idle power before and after (smart plug with power meter). The saving comes mostly from powering off when idle, not from the OS.
+- **AP34:** run `fsck` on the Ventoy exFAT volume. HA still needs a backup copy outside AP34.
+- **CT 101 Tailscale:** `tailscaled` is installed and enabled but fails to start because the unprivileged container has no `/dev/net/tun`. Either pass the device through or disable the service.
+- **Immich API keys:** two keys with `all` permission (created 2026-12-30 and 31) are still active and should be revoked.
+- **Pet tagger:** add more reference photos for each pet.
+- **Y: (WD Green):** keep checking the reallocated sector count.
 - NAS6TB should stay LAN-only (old Samba and SSH).
-- HA itself needs a backup copy outside AP34 (for example on the AP34 2 TB drive and on NAS6TB).
 
 ## How the tests were run
 
